@@ -8,7 +8,8 @@ $GLOBALS['db_config'] = [
     'dbname' => '...'
 ];
 // Who the shop's e-mails (order confirmations) come from. Read by src/assets/php/mail.php. fromAddress must be on a
-// domain the web host sends mail for (SPF), or the mails land in spam. replyTo is optional: where customers' replies go.
+// domain with an SPF record that allows the web host (see mail.php), or the mails are refused or flagged as phishing.
+// replyTo is optional: where customers' replies go.
 $GLOBALS['mail_config'] = [
     'fromAddress' => 'noreply@veneficia.noahgajnielsen.dk',
     'fromName' => 'Veneficia',

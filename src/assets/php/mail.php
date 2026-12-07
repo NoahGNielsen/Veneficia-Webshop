@@ -1,7 +1,10 @@
 <?php
 // Sends the shop's e-mails with PHP's mail() (the web host's own mail server), so no library has to be deployed.
 // The sender is $GLOBALS['mail_config'] in config.php, one level above the web root (see config.example.php). It must
-// be an address on a domain the web host sends mail for, or the mail will fail SPF and land in spam.
+// be an address on a domain the web host sends mail for, or the mail fails SPF. noahgajnielsen.dk's DMARC policy is
+// p=reject and covers its subdomains too, so a failing mail is refused by Gmail/Outlook and flagged by others.
+// veneficia.noahgajnielsen.dk therefore needs its own SPF record (SPF isn't inherited from the parent domain):
+//   veneficia.noahgajnielsen.dk  TXT  "v=spf1 include:spf.simply.com -all"
 
 // The live shop, for links in e-mails (they can't be relative, and HTTP_HOST comes from the visitor)
 const SHOP_URL = 'https://veneficia.noahgajnielsen.dk';
