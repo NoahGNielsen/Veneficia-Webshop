@@ -2,8 +2,11 @@
 // Discount codes in the checkout. The types are described in database/schema.sql (VeneficiaDiscountCodes) and codes
 // are made in /admin/discountCodes. One code per order; the chosen one is kept in $_SESSION['discountCodeId'].
 require_once __DIR__ . '/session.php';
+require_once __DIR__ . '/rateLimit.php';
 
-const DISCOUNT_MAX_FAILED_TRIES = 10;  // wrong codes per session...
+// Counted per customer account (only logged-in customers reach the checkout), not per session, so logging in again
+// doesn't give a fresh batch of guesses
+const DISCOUNT_MAX_FAILED_TRIES = 10;  // wrong codes per customer...
 const DISCOUNT_TRY_WINDOW = 900;       // ...within 15 minutes, so codes can't be guessed by trying thousands
 
 const DISCOUNT_ACTIVE_SQL = 'SELECT discountCodeID, code, discountType, discountAmount, itemId FROM VeneficiaDiscountCodes
@@ -33,15 +36,10 @@ function sessionDiscountCode(bool $lock = false): ?array
 }
 
 // Chooses the code the customer typed. Returns an error message, or null when it worked.
-function applyDiscountCode(string $typed, array $items): ?string
+function applyDiscountCode(string $typed, array $items, int $customerId): ?string
 {
-    $now = time();
-    $tries = array_filter(
-        is_array($_SESSION['discountTries'] ?? null) ? $_SESSION['discountTries'] : [],
-        fn($t) => is_int($t) && $t > $now - DISCOUNT_TRY_WINDOW
-    );
-    if (count($tries) >= DISCOUNT_MAX_FAILED_TRIES) {
-        $_SESSION['discountTries'] = array_values($tries);
+    $limitKey = 'discount:customer:' . $customerId;
+    if (rateLimited($limitKey, DISCOUNT_MAX_FAILED_TRIES, DISCOUNT_TRY_WINDOW)) {
         return 'For mange forkerte rabatkoder. Prøv igen om lidt.';
     }
 
@@ -53,8 +51,7 @@ function applyDiscountCode(string $typed, array $items): ?string
         $code = $stmt->fetch() ?: null;
     }
     if ($code === null) {
-        $tries[] = $now;
-        $_SESSION['discountTries'] = array_values($tries);
+        rateLimitHit($limitKey);
         return 'Rabatkoden findes ikke eller er udløbet.';
     }
     if ($code['discountType'] === 'product' && !in_array((int)$code['itemId'], array_map(fn($i) => (int)$i['itemId'], $items), true)) {

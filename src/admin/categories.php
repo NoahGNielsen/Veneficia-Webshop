@@ -166,6 +166,7 @@ uasort($paths, 'strcasecmp');
     <?php include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/header.php'; ?>
     <link rel="stylesheet" href="/assets/css/usermgnt.css?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/css/usermgnt.css') ?>">
     <link rel="stylesheet" href="/assets/css/admin.css?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/css/admin.css') ?>">
+    <script src="/assets/js/confirm.js?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/js/confirm.js') ?>" defer></script>
     <title>Kategorier - Veneficia admin</title>
     <meta name="robots" content="noindex">
 </head>
@@ -188,7 +189,7 @@ uasort($paths, 'strcasecmp');
                                 <td><?= htmlspecialchars((string)$categories[$id]['categoryDescription']) ?></td>
                                 <td><a href="/admin/categories?edit=<?= (int)$id ?>">Ret</a></td>
                                 <td>
-                                    <form method="post" action="/admin/categories" onsubmit="return confirm('Slet kategorien? Den fjernes fra alle varer, og underkategorier bliver til hovedkategorier.')">
+                                    <form method="post" action="/admin/categories" data-confirm="Slet kategorien? Den fjernes fra alle varer, og underkategorier bliver til hovedkategorier.">
                                         <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
                                         <button type="submit" name="delete" value="<?= (int)$id ?>">Slet</button>
                                     </form>

@@ -1,5 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/session.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/rateLimit.php';
 startSession();
 // Where to go after logging in, e.g. back to /checkout
 $next = safeReturnPath($_GET['next'] ?? null);
@@ -14,11 +15,15 @@ $error = '';
 $email = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = (string)($_POST['password'] ?? '');
+    // An array (email[]=...) counts as empty instead of crashing trim()
+    $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     if (!checkCsrf($_POST['csrfToken'] ?? null)) {
         $error = 'Siden var udløbet. Prøv igen.';
+    } elseif (loginRateLimited('customer', $email)) {
+        // Checked before the password, so guessing stops working even with the right one
+        $error = 'For mange forkerte forsøg. Vent 15 minutter og prøv igen.';
     } else {
         $stmt = getDb()->prepare('SELECT VeneficiaCustomerId, passwordHash FROM VeneficiaCustomers WHERE email = ?');
         $stmt->execute([$email]);
@@ -29,6 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 getDb()->prepare('UPDATE VeneficiaCustomers SET passwordHash = ? WHERE VeneficiaCustomerId = ?')
                     ->execute([password_hash($password, PASSWORD_DEFAULT), $customer['VeneficiaCustomerId']]);
             }
+            loginSucceeded('customer', $email);
             loginCustomer((int)$customer['VeneficiaCustomerId'], !empty($_POST['rememberMe']));
             header('Location: ' . ($next ?? '/'));
             exit;
@@ -38,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$customer) {
             password_hash($password, PASSWORD_DEFAULT);
         }
+        loginFailed('customer', $email);
         $error = 'Forkert e-mail eller adgangskode.';
     }
 }

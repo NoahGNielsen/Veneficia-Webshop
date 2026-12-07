@@ -1,5 +1,6 @@
 <?php
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/session.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/rateLimit.php';
 startSession();
 
 if (currentEmployee() !== null) {
@@ -11,11 +12,15 @@ $error = '';
 $username = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = trim($_POST['username'] ?? '');
-    $password = (string)($_POST['password'] ?? '');
+    // An array (username[]=...) counts as empty instead of crashing trim()
+    $username = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
     if (!checkCsrf($_POST['csrfToken'] ?? null)) {
         $error = 'Siden var udløbet. Prøv igen.';
+    } elseif (loginRateLimited('employee', $username)) {
+        // Checked before the password, so guessing stops working even with the right one
+        $error = 'For mange forkerte forsøg. Vent 15 minutter og prøv igen.';
     } else {
         $stmt = getDb()->prepare('SELECT employeeID, passwordHash FROM VeneficiaEmployees WHERE employeeUsername = ?');
         $stmt->execute([$username]);
@@ -26,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 getDb()->prepare('UPDATE VeneficiaEmployees SET passwordHash = ? WHERE employeeID = ?')
                     ->execute([password_hash($password, PASSWORD_DEFAULT), $employee['employeeID']]);
             }
+            loginSucceeded('employee', $username);
             loginEmployee((int)$employee['employeeID']);
             header('Location: /admin/');
             exit;
@@ -35,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$employee) {
             password_hash($password, PASSWORD_DEFAULT);
         }
+        loginFailed('employee', $username);
         $error = 'Forkert brugernavn eller adgangskode.';
     }
 }

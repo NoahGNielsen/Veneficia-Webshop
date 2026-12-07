@@ -115,7 +115,7 @@ function startSession(bool $create = true): void
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
-        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'secure' => requestIsHttps(),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -130,6 +130,15 @@ function startSession(bool $create = true): void
     if (isset($_SESSION['customerId'])) {
         getDb()->prepare('UPDATE VeneficiaCustomers SET lastLoginAt = NOW() WHERE VeneficiaCustomerId = ?')->execute([$_SESSION['customerId']]);
     }
+}
+
+// Whether the visitor reached us over HTTPS, so the session cookie gets the Secure flag (never sent over plain HTTP).
+// Behind a proxy that handles HTTPS for us, PHP itself only sees HTTP, so the proxy's X-Forwarded-Proto counts too. A
+// client can fake that header, but only to put Secure on its own cookie, which can't hurt anyone else.
+function requestIsHttps(): bool
+{
+    return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
 }
 
 function sendSessionCookie(int $expires): void

@@ -143,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
         unset($_SESSION['discountCodeId']);
     } else {
         $typed = $_POST['discountCode'] ?? '';
-        $error = applyDiscountCode(is_string($typed) ? $typed : '', basketItems());
+        $error = applyDiscountCode(is_string($typed) ? $typed : '', basketItems(), $customerId);
         $_SESSION['checkoutMessage'] = $error ?? 'Rabatkoden er tilføjet.';
     }
     header('Location: /checkout', true, 303);

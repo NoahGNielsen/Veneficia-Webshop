@@ -225,6 +225,15 @@ CREATE TABLE IF NOT EXISTS VeneficiaSessions (
         ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Failed logins and discount code tries (see src/assets/php/rateLimit.php). limitKey is a sha256 hash, so no email or
+-- IP is stored in the clear. Rows older than a day are deleted.
+CREATE TABLE IF NOT EXISTS VeneficiaRateLimits (
+    limitKey CHAR(64) NOT NULL,
+    hitAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY ix_VeneficiaRateLimits_limitKey_hitAt (limitKey, hitAt),
+    KEY ix_VeneficiaRateLimits_hitAt (hitAt)
+) ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;
+
 CREATE TABLE IF NOT EXISTS VeneficiaOrdreReturns (
     returnId BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     ordreId BIGINT UNSIGNED NOT NULL,

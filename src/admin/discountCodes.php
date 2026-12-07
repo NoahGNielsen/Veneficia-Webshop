@@ -152,6 +152,7 @@ $codes = $db->query(
     <?php include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/header.php'; ?>
     <link rel="stylesheet" href="/assets/css/usermgnt.css?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/css/usermgnt.css') ?>">
     <link rel="stylesheet" href="/assets/css/admin.css?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/css/admin.css') ?>">
+    <script src="/assets/js/confirm.js?v=<?= filemtime($_SERVER['DOCUMENT_ROOT'] . '/assets/js/confirm.js') ?>" defer></script>
     <title>Rabatkoder - Veneficia admin</title>
     <meta name="robots" content="noindex">
 </head>
@@ -177,7 +178,7 @@ $codes = $db->query(
                                 <td><?= $code['validUntil'] === null ? '-' : htmlspecialchars(date('d-m-Y H:i', strtotime($code['validUntil']))) ?></td>
                                 <td><?= $code['isActive'] ? 'Ja' : 'Nej' ?></td>
                                 <td>
-                                    <form method="post" action="/admin/discountCodes" onsubmit="return confirm('Slet rabatkoden?')">
+                                    <form method="post" action="/admin/discountCodes" data-confirm="Slet rabatkoden?">
                                         <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
                                         <button type="submit" name="delete" value="<?= (int)$code['discountCodeID'] ?>">Slet</button>
                                     </form>
