@@ -113,7 +113,13 @@ CREATE TABLE IF NOT EXISTS VeneficiaDiscountCodes (
 
 CREATE TABLE IF NOT EXISTS VeneficiaOrdre (
     ordreID BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    customerId BIGINT UNSIGNED NOT NULL,
+    -- NULL for an order placed as a guest (without an account); then the guest* columns say who ordered
+    customerId BIGINT UNSIGNED NULL,
+    guestEmail VARCHAR(254) NULL,
+    guestFirstName VARCHAR(100) NULL,
+    guestLastName VARCHAR(100) NULL,
+    -- Random token from a guest's checkout form, so a double click (or two tabs) can't place the same guest order twice
+    checkoutToken CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
     ordreStatus VARCHAR(32) NOT NULL,
     ordredAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     addressLine VARCHAR(255) NOT NULL,
@@ -125,7 +131,9 @@ CREATE TABLE IF NOT EXISTS VeneficiaOrdre (
     shippingPrice DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     shippingWeight DECIMAL(10,3) NOT NULL DEFAULT 0.000,
     PRIMARY KEY (ordreID),
+    UNIQUE KEY uq_VeneficiaOrdre_checkoutToken (checkoutToken),
     KEY ix_VeneficiaOrdre_ordreStatus (ordreStatus),
+    KEY ix_VeneficiaOrdre_guestEmail (guestEmail),
     CONSTRAINT fk_VeneficiaOrdre_customer
         FOREIGN KEY (customerId) REFERENCES VeneficiaCustomers (VeneficiaCustomerId)
         ON DELETE RESTRICT,

@@ -4,9 +4,9 @@
 require_once __DIR__ . '/session.php';
 require_once __DIR__ . '/rateLimit.php';
 
-// Counted per customer account (only logged-in customers reach the checkout), not per session, so logging in again
+// Counted per customer account, or per IP for guests, not per session, so logging in again or dropping the cookie
 // doesn't give a fresh batch of guesses
-const DISCOUNT_MAX_FAILED_TRIES = 10;  // wrong codes per customer...
+const DISCOUNT_MAX_FAILED_TRIES = 10;  // wrong codes per customer (or guest IP)...
 const DISCOUNT_TRY_WINDOW = 900;       // ...within 15 minutes, so codes can't be guessed by trying thousands
 
 const DISCOUNT_ACTIVE_SQL = 'SELECT discountCodeID, code, discountType, discountAmount, itemId FROM VeneficiaDiscountCodes
@@ -35,10 +35,10 @@ function sessionDiscountCode(bool $lock = false): ?array
     return $code;
 }
 
-// Chooses the code the customer typed. Returns an error message, or null when it worked.
-function applyDiscountCode(string $typed, array $items, int $customerId): ?string
+// Chooses the code the customer typed ($customerId null for a guest). Returns an error message, or null when it worked.
+function applyDiscountCode(string $typed, array $items, ?int $customerId): ?string
 {
-    $limitKey = 'discount:customer:' . $customerId;
+    $limitKey = $customerId !== null ? 'discount:customer:' . $customerId : 'discount:ip:' . rateLimitIp();
     if (rateLimited($limitKey, DISCOUNT_MAX_FAILED_TRIES, DISCOUNT_TRY_WINDOW)) {
         return 'For mange forkerte rabatkoder. Prøv igen om lidt.';
     }

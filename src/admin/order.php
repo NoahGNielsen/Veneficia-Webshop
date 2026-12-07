@@ -27,9 +27,11 @@ $order = false;
 if ($orderId !== false && $orderId !== null) {
     $stmt = $db->prepare(
         'SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.addressLine, o.addressPostalCode, o.addressCity, o.shippingPrice,
-                o.discountAmount, d.code, c.firstName, c.lastName, c.email, c.phoneNumber
+                o.discountAmount, d.code, o.customerId IS NULL AS isGuest,
+                COALESCE(c.firstName, o.guestFirstName) AS firstName, COALESCE(c.lastName, o.guestLastName) AS lastName,
+                COALESCE(c.email, o.guestEmail) AS email, c.phoneNumber
          FROM VeneficiaOrdre o
-         JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
+         LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
          LEFT JOIN VeneficiaDiscountCodes d ON d.discountCodeID = o.discountCodeId
          WHERE o.ordreID = ?'
     );
@@ -106,6 +108,9 @@ $saved = isset($_GET['saved']) && !$errors;
                 <a href="mailto:<?= htmlspecialchars($order['email']) ?>"><?= htmlspecialchars($order['email']) ?></a>
                 <?php if ($order['phoneNumber'] !== null && $order['phoneNumber'] !== ''): ?>
                     <br><?= htmlspecialchars($order['phoneNumber']) ?>
+                <?php endif; ?>
+                <?php if ($order['isGuest']): ?>
+                    <br><span class="text-muted">Gæst</span>
                 <?php endif; ?>
             </p>
             <h2>Leveres til</h2>

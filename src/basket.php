@@ -159,7 +159,15 @@ $messageOk = $message !== null && str_ends_with($message, 'lagt i kurven.');
                     <h2 id="oversigt" class="type-title-large">Oversigt</h2>
                     <p class="summary__row summary__total"><span>Total</span> <span><?= formatPrice($total) ?></span></p>
                     <p class="summary__note">Fragt og en eventuel rabatkode lægges til i kassen.</p>
-                    <a class="button button--large button--block" href="/checkout">Gå til kassen</a>
+                    <?php if (currentCustomer() !== null): ?>
+                        <a class="button button--large button--block" href="/checkout">Gå til kassen</a>
+                    <?php else: ?>
+                        <?php // Not logged in: log in (the basket comes along) or order without an account ?>
+                        <div class="summary__actions">
+                            <a class="button button--large button--block" href="/userMgmt/login?next=%2Fcheckout">Log ind og gå til kassen</a>
+                            <a class="button button--outlined button--large button--block" href="/checkout">Fortsæt som gæst</a>
+                        </div>
+                    <?php endif; ?>
                     <a class="summary__continue" href="/products">Fortsæt med at handle</a>
                 </aside>
             </div>

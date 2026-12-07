@@ -1,12 +1,16 @@
 <?php
 // Checkout: the customer checks their basket and enters a delivery address. Payment isn't built yet, so placing the
 // order skips straight to /ordreConfimation and the order is stored as paid.
-// Only logged-in customers can check out (an order needs a customerId); guests are sent to log in and come back here.
+// Logged-in customers order on their account. Guests ("Fortsæt som gæst" in the basket) type their email and name,
+// which are kept on the order (customerId NULL), and their session remembers the order so they can see the confirmation.
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/basket.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/products.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/discounts.php';
-$customer = requireCustomer('/checkout');
-$customerId = (int)$customer['VeneficiaCustomerId'];
+startSession(false);
+$customer = currentCustomer();
+$customerId = $customer === null ? null : (int)$customer['VeneficiaCustomerId'];
+
+const GUEST_ORDERS_KEPT = 20; // order ids a guest's session remembers for /ordreConfimation
 
 // SHIPPING_RATES and SHIPPING_MAX_GRAMS (GLS Pakkeshop prices) live in assets/php/products.php, so the homepage shows
 // the same prices as the checkout charges.
@@ -35,15 +39,13 @@ function basketFingerprint(array $items, ?array $code): string
     return hash('sha256', json_encode([$lines, $code === null ? null : (int)$code['discountCodeID']]));
 }
 
-// Turns the basket into an order in one transaction: order, order lines, stock, warehouse log, empty basket.
-// Returns the new order's id, or null with the reasons added to $errors.
-function placeOrder(int $customerId, array $address, bool $saveAddress, string $fingerprint, array &$errors): ?int
+// The basket lines locked for ordering. A customer's basket rows and their variants are locked, so a double click on
+// "Bestil" (or two tabs) can't order the same basket twice. A guest's basket is in the session, so only the variants
+// are locked (placeOrder() stops guest doubles with the checkout token). Either way two customers can't both buy the
+// last one.
+function lockedBasketItems(PDO $db, ?int $customerId): array
 {
-    $db = getDb();
-    $db->beginTransaction();
-    try {
-        // Locks the basket and variant rows, so a double click on "Bestil" (or two tabs) can't order the same basket
-        // twice, and two customers can't both buy the last one
+    if ($customerId !== null) {
         $stmt = $db->prepare(
             'SELECT b.itemVariantId, b.amount, v.itemId, v.varriantPrice, v.varriantWeight, v.inventoryCount, v.varriantName, i.itemName
              FROM VeneficiaBasketItems b
@@ -53,7 +55,61 @@ function placeOrder(int $customerId, array $address, bool $saveAddress, string $
              FOR UPDATE'
         );
         $stmt->execute([$customerId]);
-        $items = $stmt->fetchAll();
+        return $stmt->fetchAll();
+    }
+    $lines = basketLines();
+    if (!$lines) {
+        return [];
+    }
+    // Sorted ids, so two orders always lock the variants in the same order
+    $ids = array_map('intval', array_keys($lines));
+    sort($ids);
+    $stmt = $db->prepare(
+        'SELECT v.itemVariantId, v.itemId, v.varriantPrice, v.varriantWeight, v.inventoryCount, v.varriantName, i.itemName
+         FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId
+         WHERE v.itemVariantId IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
+         ORDER BY v.itemVariantId
+         FOR UPDATE'
+    );
+    $stmt->execute($ids);
+    $items = [];
+    foreach ($stmt->fetchAll() as $variant) {
+        $items[] = $variant + ['amount' => (int)$lines[(int)$variant['itemVariantId']]];
+    }
+    return $items;
+}
+
+// What a placed guest order leaves in the session: an empty basket, and the order remembered for /ordreConfimation
+function rememberGuestOrder(int $orderId): void
+{
+    $ids = is_array($_SESSION['guestOrderIds'] ?? null) ? $_SESSION['guestOrderIds'] : [];
+    $ids[] = $orderId;
+    $_SESSION['guestOrderIds'] = array_slice(array_values(array_unique($ids)), -GUEST_ORDERS_KEPT);
+    unset($_SESSION['basket'], $_SESSION['checkoutToken'], $_SESSION['discountCodeId']);
+}
+
+// Turns the basket into an order in one transaction: order, order lines, stock, warehouse log, empty basket.
+// $customerId is null for a guest, who then gives $guest (email, firstName, lastName) and the form's $checkoutToken.
+// Returns the new order's id, or null with the reasons added to $errors.
+function placeOrder(?int $customerId, ?array $guest, string $checkoutToken, array $address, bool $saveAddress, string $fingerprint, array &$errors): ?int
+{
+    $db = getDb();
+    $db->beginTransaction();
+    try {
+        $items = lockedBasketItems($db, $customerId);
+
+        // A guest's double click: the second request waited on the variant locks above until the first committed, and
+        // now finds its order. It gets that order too (and leaves the session as the first did), instead of an error.
+        if ($customerId === null) {
+            $stmt = $db->prepare('SELECT ordreID FROM VeneficiaOrdre WHERE checkoutToken = ? FOR UPDATE');
+            $stmt->execute([$checkoutToken]);
+            $placed = $stmt->fetchColumn();
+            if ($placed !== false) {
+                $db->rollBack();
+                rememberGuestOrder((int)$placed);
+                return (int)$placed;
+            }
+        }
         $code = sessionDiscountCode(true);
 
         if (!$items) {
@@ -76,11 +132,13 @@ function placeOrder(int $customerId, array $address, bool $saveAddress, string $
         }
 
         $db->prepare(
-            "INSERT INTO VeneficiaOrdre (customerId, ordreStatus, addressLine, addressPostalCode, addressCity,
-                                         discountCodeId, discountAmount, shippingPrice)
-             VALUES (?, 'paid', ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO VeneficiaOrdre (customerId, guestEmail, guestFirstName, guestLastName, checkoutToken, ordreStatus,
+                                         addressLine, addressPostalCode, addressCity, discountCodeId, discountAmount, shippingPrice)
+             VALUES (?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, ?)"
         )->execute([
-            $customerId, $address['addressLine'], $address['addressPostalCode'], $address['addressCity'],
+            $customerId, $guest['email'] ?? null, $guest['firstName'] ?? null, $guest['lastName'] ?? null,
+            $customerId === null ? $checkoutToken : null,
+            $address['addressLine'], $address['addressPostalCode'], $address['addressCity'],
             $code === null ? null : (int)$code['discountCodeID'],
             number_format(discountFor($code, $items), 2, '.', ''),
             number_format(shippingFor($code, basketWeight($items)), 2, '.', ''),
@@ -103,13 +161,19 @@ function placeOrder(int $customerId, array $address, bool $saveAddress, string $
         $db->prepare("INSERT INTO VeneficiaWarehouseLog (itemVariantId, ordreId, changeType, quantityChange) VALUES "
             . implode(',', array_fill(0, $count, "(?, ?, 'sale', ?)")))->execute($logValues);
 
-        $db->prepare('DELETE FROM VeneficiaBasketItems WHERE customerId = ?')->execute([$customerId]);
-        if ($saveAddress) {
-            $db->prepare('UPDATE VeneficiaCustomers SET addressLine = ?, addressPostalCode = ?, addressCity = ? WHERE VeneficiaCustomerId = ?')
-                ->execute([$address['addressLine'], $address['addressPostalCode'], $address['addressCity'], $customerId]);
+        if ($customerId !== null) {
+            $db->prepare('DELETE FROM VeneficiaBasketItems WHERE customerId = ?')->execute([$customerId]);
+            if ($saveAddress) {
+                $db->prepare('UPDATE VeneficiaCustomers SET addressLine = ?, addressPostalCode = ?, addressCity = ? WHERE VeneficiaCustomerId = ?')
+                    ->execute([$address['addressLine'], $address['addressPostalCode'], $address['addressCity'], $customerId]);
+            }
         }
         $db->commit();
-        unset($_SESSION['discountCodeId']);
+        if ($customerId === null) {
+            rememberGuestOrder($orderId);
+        } else {
+            unset($_SESSION['discountCodeId']);
+        }
         return $orderId;
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
@@ -149,10 +213,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($_POST['action'] ?? '', ['
     exit;
 }
 
-// The saved address fills in the form
-$stmt = getDb()->prepare('SELECT addressLine, addressPostalCode, addressCity FROM VeneficiaCustomers WHERE VeneficiaCustomerId = ?');
-$stmt->execute([$customerId]);
-$address = array_map('strval', $stmt->fetch() ?: []) + ['addressLine' => '', 'addressPostalCode' => '', 'addressCity' => ''];
+// A customer's saved address fills in the form
+$address = ['addressLine' => '', 'addressPostalCode' => '', 'addressCity' => ''];
+if ($customerId !== null) {
+    $stmt = getDb()->prepare('SELECT addressLine, addressPostalCode, addressCity FROM VeneficiaCustomers WHERE VeneficiaCustomerId = ?');
+    $stmt->execute([$customerId]);
+    $address = array_map('strval', $stmt->fetch() ?: []) + $address;
+}
+$guest = ['email' => '', 'firstName' => '', 'lastName' => ''];
 $saveAddress = true;
 $errors = [];
 
@@ -163,9 +231,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $saveAddress = !empty($_POST['saveAddress']);
     $fingerprint = $_POST['basketFingerprint'] ?? '';
+    $checkoutToken = $_POST['checkoutToken'] ?? '';
 
     if (!checkCsrf($_POST['csrfToken'] ?? null)) {
         $errors[] = 'Siden var udløbet. Prøv igen.';
+    }
+    if ($customerId === null) {
+        foreach (array_keys($guest) as $field) {
+            $value = $_POST[$field] ?? '';
+            $guest[$field] = is_string($value) ? trim($value) : '';
+        }
+        if (strlen($guest['email']) > 254 || !filter_var($guest['email'], FILTER_VALIDATE_EMAIL)) {
+            $errors[] = 'Skriv en gyldig e-mailadresse.';
+        }
+        if ($guest['firstName'] === '' || mb_strlen($guest['firstName']) > 100) {
+            $errors[] = 'Skriv dit fornavn (højst 100 tegn).';
+        }
+        if ($guest['lastName'] === '' || mb_strlen($guest['lastName']) > 100) {
+            $errors[] = 'Skriv dit efternavn (højst 100 tegn).';
+        }
+        // The token this session's checkout form was given (also stops a guest order without a session)
+        if (!is_string($checkoutToken) || !is_string($_SESSION['checkoutToken'] ?? null) || !hash_equals($_SESSION['checkoutToken'], $checkoutToken)) {
+            $errors[] = 'Siden var udløbet. Prøv igen.';
+        }
     }
     if ($address['addressLine'] === '' || mb_strlen($address['addressLine']) > 255) {
         $errors[] = 'Skriv din adresse (højst 255 tegn).';
@@ -181,7 +269,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $orderId = placeOrder($customerId, $address, $saveAddress, is_string($fingerprint) ? $fingerprint : '', $errors);
+        $orderId = placeOrder($customerId, $customerId === null ? $guest : null, is_string($checkoutToken) ? $checkoutToken : '',
+            $address, $saveAddress, is_string($fingerprint) ? $fingerprint : '', $errors);
         if ($orderId !== null) {
             header('Location: /ordreConfimation?id=' . $orderId, true, 303);
             exit;
@@ -206,6 +295,11 @@ $message = $_SESSION['checkoutMessage'] ?? null;
 unset($_SESSION['checkoutMessage']);
 // Only a code that was just accepted is good news (and gets the little "magic dust" animation)
 $messageOk = $message === 'Rabatkoden er tilføjet.';
+// A guest's form carries a token, so the same guest order can't be placed twice (see placeOrder())
+if ($customerId === null && $items) {
+    $_SESSION['checkoutToken'] ??= bin2hex(random_bytes(32));
+}
+$errors = array_values(array_unique($errors));
 ?>
 <!DOCTYPE html>
 <html lang="da">
@@ -319,7 +413,24 @@ $messageOk = $message === 'Rabatkoden er tilføjet.';
                             <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
                             <input type="hidden" name="basketFingerprint" value="<?= htmlspecialchars(basketFingerprint($items, $code)) ?>">
 
-                            <p class="checkout-customer"><?= htmlspecialchars($customer['firstName'] . ' ' . $customer['lastName']) ?><br><?= htmlspecialchars($customer['email']) ?></p>
+                            <?php if ($customer !== null): ?>
+                                <p class="checkout-customer"><?= htmlspecialchars($customer['firstName'] . ' ' . $customer['lastName']) ?><br><?= htmlspecialchars($customer['email']) ?></p>
+                            <?php else: ?>
+                                <input type="hidden" name="checkoutToken" value="<?= htmlspecialchars($_SESSION['checkoutToken']) ?>">
+                                <p class="checkout-customer">Du handler som gæst. Har du en konto? <a href="/userMgmt/login?next=%2Fcheckout">Log ind</a></p>
+                                <div class="field">
+                                    <label for="email">E-mail</label>
+                                    <input type="email" id="email" name="email" autocomplete="email" maxlength="254" required value="<?= htmlspecialchars($guest['email']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label for="firstName">Fornavn</label>
+                                    <input type="text" id="firstName" name="firstName" autocomplete="given-name" maxlength="100" required value="<?= htmlspecialchars($guest['firstName']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label for="lastName">Efternavn</label>
+                                    <input type="text" id="lastName" name="lastName" autocomplete="family-name" maxlength="100" required value="<?= htmlspecialchars($guest['lastName']) ?>">
+                                </div>
+                            <?php endif; ?>
 
                             <div class="field">
                                 <label for="addressLine">Adresse</label>
@@ -335,7 +446,9 @@ $messageOk = $message === 'Rabatkoden er tilføjet.';
                             </div>
 
                             <div>
-                                <label><input type="checkbox" name="saveAddress" value="1" <?= $saveAddress ? 'checked' : '' ?>> Gem adressen til næste gang</label>
+                                <?php if ($customer !== null): ?>
+                                    <label><input type="checkbox" name="saveAddress" value="1" <?= $saveAddress ? 'checked' : '' ?>> Gem adressen til næste gang</label>
+                                <?php endif; ?>
                                 <label><input type="checkbox" name="acceptTerms" value="1" required> Jeg accepterer <a href="/legal/terms">handelsbetingelserne</a></label>
                             </div>
 

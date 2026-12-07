@@ -1,5 +1,6 @@
 <?php
 // Order overview: every order, newest first, filterable by status and searchable by order number or customer email.
+// Guest orders have no customer row, so customers are LEFT JOINed and the guest's name and email on the order are used.
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/session.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/products.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/orders.php';
@@ -30,13 +31,15 @@ if ($status !== '') {
     $params[] = $status;
 }
 if ($search !== '') {
-    // A number is an order number, anything else is the start of the customer's email (uses the unique email index)
+    // A number is an order number, anything else is the start of the customer's or guest's email
     if (ctype_digit($search)) {
         $where[] = 'o.ordreID = ?';
         $params[] = $search;
     } else {
-        $where[] = 'c.email LIKE ?'; // \ is LIKE's default escape character
-        $params[] = addcslashes($search, '%_\\') . '%';
+        // A guest's email is on the order (ix_VeneficiaOrdre_guestEmail)
+        $where[] = '(c.email LIKE ? OR o.guestEmail LIKE ?)'; // \ is LIKE's default escape character
+        $like = addcslashes($search, '%_\\') . '%';
+        array_push($params, $like, $like);
     }
 }
 $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
@@ -44,7 +47,7 @@ $whereSql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 if ($search === '') {
     $total = $status === '' ? array_sum($statusCounts) : (int)($statusCounts[$status] ?? 0);
 } else {
-    $stmt = $db->prepare("SELECT COUNT(*) FROM VeneficiaOrdre o JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId $whereSql");
+    $stmt = $db->prepare("SELECT COUNT(*) FROM VeneficiaOrdre o LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId $whereSql");
     $stmt->execute($params);
     $total = (int)$stmt->fetchColumn();
 }
@@ -52,8 +55,10 @@ $pages = max(1, (int)ceil($total / ORDERS_PER_PAGE));
 $page = min($page, $pages);
 
 $stmt = $db->prepare(
-    "SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.shippingPrice, o.discountAmount, c.firstName, c.lastName, c.email
-     FROM VeneficiaOrdre o JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
+    "SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.shippingPrice, o.discountAmount, o.customerId IS NULL AS isGuest,
+            COALESCE(c.firstName, o.guestFirstName) AS firstName, COALESCE(c.lastName, o.guestLastName) AS lastName,
+            COALESCE(c.email, o.guestEmail) AS email
+     FROM VeneficiaOrdre o LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
      $whereSql
      ORDER BY o.ordreID DESC
      LIMIT " . ORDERS_PER_PAGE . ' OFFSET ' . (($page - 1) * ORDERS_PER_PAGE)
@@ -128,7 +133,7 @@ if ($orders) {
                         <tr class="admin-row">
                             <td><a href="/admin/order?id=<?= $id ?>">#<?= $id ?></a></td>
                             <td><?= htmlspecialchars(date('d-m-Y H:i', strtotime($order['ordredAt']))) ?></td>
-                            <td><?= htmlspecialchars($order['firstName'] . ' ' . $order['lastName']) ?><br><span class="text-muted"><?= htmlspecialchars($order['email']) ?></span></td>
+                            <td><?= htmlspecialchars($order['firstName'] . ' ' . $order['lastName']) ?><br><span class="text-muted"><?= htmlspecialchars($order['email']) ?><?= $order['isGuest'] ? ' · Gæst' : '' ?></span></td>
                             <td class="num"><?= (int)$line['itemCount'] ?></td>
                             <td class="num"><?= formatPrice($orderTotal) ?></td>
                             <td><span class="status status--<?= htmlspecialchars($order['ordreStatus']) ?>"><?= htmlspecialchars(orderStatusLabel($order['ordreStatus'])) ?></span></td>

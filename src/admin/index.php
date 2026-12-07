@@ -55,9 +55,10 @@ $dayTotal = array_sum(array_column($days, 'count'));
 
 // The five newest orders
 $recent = $db->query(
-    'SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.shippingPrice, o.discountAmount, c.firstName, c.lastName,
+    'SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.shippingPrice, o.discountAmount,
+            COALESCE(c.firstName, o.guestFirstName) AS firstName, COALESCE(c.lastName, o.guestLastName) AS lastName,
             (SELECT COALESCE(SUM(oi.quantity * oi.itemPrice), 0) FROM VeneficiaOrdreItems oi WHERE oi.ordreId = o.ordreID) AS itemsTotal
-     FROM VeneficiaOrdre o JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
+     FROM VeneficiaOrdre o LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
      ORDER BY o.ordreID DESC LIMIT 5'
 )->fetchAll();
 

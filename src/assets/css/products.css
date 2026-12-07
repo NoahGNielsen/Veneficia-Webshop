@@ -644,6 +644,12 @@
     font-size: var(--font-size-label-medium);
   }
 
+  .summary__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
   .summary__continue {
     display: block;
     margin-top: var(--space-3);

@@ -1,19 +1,25 @@
 <?php
-// Shown after /checkout has placed an order. Customers can only see their own orders.
+// Shown after /checkout has placed an order. Customers can only see their own orders, and guests only the guest orders
+// their own session placed (checkout.php remembers them in $_SESSION['guestOrderIds']).
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/session.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/products.php';
-$customer = requireCustomer();
+startSession(false);
+$customer = currentCustomer();
 
 $orderId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $order = false;
-if ($orderId !== false && $orderId !== null) {
-    // customerId in the WHERE, so guessing another order number shows nothing
+$guestOrderIds = session_status() === PHP_SESSION_ACTIVE && is_array($_SESSION['guestOrderIds'] ?? null) ? $_SESSION['guestOrderIds'] : [];
+if ($orderId !== false && $orderId !== null && ($customer !== null || in_array($orderId, $guestOrderIds, true))) {
+    // The owner in the WHERE, so guessing another order number shows nothing
     $stmt = getDb()->prepare(
-        'SELECT o.ordreID, o.ordredAt, o.addressLine, o.addressPostalCode, o.addressCity, o.shippingPrice, o.discountAmount, d.code
-         FROM VeneficiaOrdre o LEFT JOIN VeneficiaDiscountCodes d ON d.discountCodeID = o.discountCodeId
-         WHERE o.ordreID = ? AND o.customerId = ?'
+        'SELECT o.ordreID, o.ordredAt, o.addressLine, o.addressPostalCode, o.addressCity, o.shippingPrice, o.discountAmount, d.code,
+                COALESCE(c.firstName, o.guestFirstName) AS firstName, COALESCE(c.lastName, o.guestLastName) AS lastName
+         FROM VeneficiaOrdre o
+         LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
+         LEFT JOIN VeneficiaDiscountCodes d ON d.discountCodeID = o.discountCodeId
+         WHERE o.ordreID = ? AND ' . ($customer !== null ? 'o.customerId = ?' : 'o.customerId IS NULL')
     );
-    $stmt->execute([$orderId, $customer['VeneficiaCustomerId']]);
+    $stmt->execute($customer !== null ? [$orderId, $customer['VeneficiaCustomerId']] : [$orderId]);
     $order = $stmt->fetch();
 }
 if (!$order) {
@@ -55,7 +61,7 @@ foreach ($lines as $line) {
 
         <header class="confirmation-header">
             <span class="arch-icon arch-icon--large"><?= uiIcon('crescent', 'icon--40') ?></span>
-            <h1>Tak for din ordre, <?= htmlspecialchars($customer['firstName']) ?>!</h1>
+            <h1>Tak for din ordre, <?= htmlspecialchars($order['firstName']) ?>!</h1>
             <p>Vi har modtaget din bestilling.</p>
             <p class="order-number"><span class="type-label-medium">Ordrenummer</span> <strong><?= (int)$order['ordreID'] ?></strong></p>
             <p class="text-muted">Bestilt <?= htmlspecialchars(date('d-m-Y H:i', strtotime($order['ordredAt']))) ?></p>
@@ -64,7 +70,7 @@ foreach ($lines as $line) {
         <div class="card confirmation-card">
             <section aria-labelledby="leveres-til">
                 <h2 id="leveres-til" class="type-title-large">Leveres til</h2>
-                <p><?= htmlspecialchars($customer['firstName'] . ' ' . $customer['lastName']) ?><br>
+                <p><?= htmlspecialchars($order['firstName'] . ' ' . $order['lastName']) ?><br>
                     <?= htmlspecialchars($order['addressLine']) ?><br>
                     <?= htmlspecialchars($order['addressPostalCode'] . ' ' . $order['addressCity']) ?></p>
             </section>
