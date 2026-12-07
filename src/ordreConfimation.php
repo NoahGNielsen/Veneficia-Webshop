@@ -3,44 +3,24 @@
 // their own session placed (checkout.php remembers them in $_SESSION['guestOrderIds']).
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/session.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/products.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/orders.php';
 startSession(false);
 $customer = currentCustomer();
 
 $orderId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-$order = false;
+$order = null;
 $guestOrderIds = session_status() === PHP_SESSION_ACTIVE && is_array($_SESSION['guestOrderIds'] ?? null) ? $_SESSION['guestOrderIds'] : [];
 if ($orderId !== false && $orderId !== null && ($customer !== null || in_array($orderId, $guestOrderIds, true))) {
-    // The owner in the WHERE, so guessing another order number shows nothing
-    $stmt = getDb()->prepare(
-        'SELECT o.ordreID, o.ordredAt, o.addressLine, o.addressPostalCode, o.addressCity, o.shippingPrice, o.discountAmount, d.code,
-                COALESCE(c.firstName, o.guestFirstName) AS firstName, COALESCE(c.lastName, o.guestLastName) AS lastName
-         FROM VeneficiaOrdre o
-         LEFT JOIN VeneficiaCustomers c ON c.VeneficiaCustomerId = o.customerId
-         LEFT JOIN VeneficiaDiscountCodes d ON d.discountCodeID = o.discountCodeId
-         WHERE o.ordreID = ? AND ' . ($customer !== null ? 'o.customerId = ?' : 'o.customerId IS NULL')
-    );
-    $stmt->execute($customer !== null ? [$orderId, $customer['VeneficiaCustomerId']] : [$orderId]);
-    $order = $stmt->fetch();
+    // orderDetails() has the owner in the WHERE, so guessing another order number shows nothing
+    $order = orderDetails($orderId, $customer !== null ? (int)$customer['VeneficiaCustomerId'] : null);
 }
-if (!$order) {
+if ($order === null) {
     http_response_code(404);
     include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/statusCodesPages/404.php';
     exit;
 }
-
-$stmt = getDb()->prepare(
-    'SELECT o.quantity, o.itemPrice, v.varriantName, i.itemName
-     FROM VeneficiaOrdreItems o
-     JOIN VeneficiaItemVariants v ON v.itemVariantId = o.itemVariantId
-     JOIN VeneficiaItems i ON i.itemId = v.itemId
-     WHERE o.ordreId = ?'
-);
-$stmt->execute([$order['ordreID']]);
-$lines = $stmt->fetchAll();
-$total = (float)$order['shippingPrice'] - (float)$order['discountAmount'];
-foreach ($lines as $line) {
-    $total += (float)$line['itemPrice'] * $line['quantity'];
-}
+$lines = $order['lines'];
+$total = $order['total'];
 ?>
 <!DOCTYPE html>
 <html lang="da">
@@ -62,7 +42,7 @@ foreach ($lines as $line) {
         <header class="confirmation-header">
             <span class="arch-icon arch-icon--large"><?= uiIcon('crescent', 'icon--40') ?></span>
             <h1>Tak for din ordre, <?= htmlspecialchars($order['firstName']) ?>!</h1>
-            <p>Vi har modtaget din bestilling.</p>
+            <p>Vi har modtaget din bestilling og sender en ordrebekræftelse til <strong><?= htmlspecialchars((string)$order['email']) ?></strong>.</p>
             <p class="order-number"><span class="type-label-medium">Ordrenummer</span> <strong><?= (int)$order['ordreID'] ?></strong></p>
             <p class="text-muted">Bestilt <?= htmlspecialchars(date('d-m-Y H:i', strtotime($order['ordredAt']))) ?></p>
         </header>

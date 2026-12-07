@@ -1,11 +1,13 @@
 <?php
 // Checkout: the customer checks their basket and enters a delivery address. Payment isn't built yet, so placing the
-// order skips straight to /ordreConfimation and the order is stored as paid.
+// order skips straight to /ordreConfimation and the order is stored as paid. The customer is then e-mailed an order
+// confirmation (assets/php/orderEmail.php).
 // Logged-in customers order on their account. Guests ("Fortsæt som gæst" in the basket) type their email and name,
 // which are kept on the order (customerId NULL), and their session remembers the order so they can see the confirmation.
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/basket.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/products.php';
 require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/discounts.php';
+require_once $_SERVER['DOCUMENT_ROOT'] . '/assets/php/orderEmail.php';
 startSession(false);
 $customer = currentCustomer();
 $customerId = $customer === null ? null : (int)$customer['VeneficiaCustomerId'];
@@ -90,9 +92,11 @@ function rememberGuestOrder(int $orderId): void
 
 // Turns the basket into an order in one transaction: order, order lines, stock, warehouse log, empty basket.
 // $customerId is null for a guest, who then gives $guest (email, firstName, lastName) and the form's $checkoutToken.
-// Returns the new order's id, or null with the reasons added to $errors.
-function placeOrder(?int $customerId, ?array $guest, string $checkoutToken, array $address, bool $saveAddress, string $fingerprint, array &$errors): ?int
+// Returns the new order's id, or null with the reasons added to $errors. $created says whether this call placed the
+// order (false when a guest's double click found the order the first click placed), so it's only e-mailed once.
+function placeOrder(?int $customerId, ?array $guest, string $checkoutToken, array $address, bool $saveAddress, string $fingerprint, array &$errors, ?bool &$created = null): ?int
 {
+    $created = false;
     $db = getDb();
     $db->beginTransaction();
     try {
@@ -169,6 +173,7 @@ function placeOrder(?int $customerId, ?array $guest, string $checkoutToken, arra
             }
         }
         $db->commit();
+        $created = true;
         if ($customerId === null) {
             rememberGuestOrder($orderId);
         } else {
@@ -270,9 +275,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $orderId = placeOrder($customerId, $customerId === null ? $guest : null, is_string($checkoutToken) ? $checkoutToken : '',
-            $address, $saveAddress, is_string($fingerprint) ? $fingerprint : '', $errors);
+            $address, $saveAddress, is_string($fingerprint) ? $fingerprint : '', $errors, $created);
         if ($orderId !== null) {
             header('Location: /ordreConfimation?id=' . $orderId, true, 303);
+            if ($created) {
+                // The redirect goes out first and the e-mail after it, so a slow mail server never holds up the
+                // customer (PHP-FPM and LiteSpeed; elsewhere the redirect waits for the mail). The session is saved
+                // first, so /ordreConfimation isn't kept waiting on its lock either. The order stands whether or not
+                // the mail goes out.
+                session_write_close();
+                ignore_user_abort(true);
+                if (function_exists('fastcgi_finish_request')) {
+                    fastcgi_finish_request();
+                } elseif (function_exists('litespeed_finish_request')) {
+                    litespeed_finish_request();
+                }
+                try {
+                    if (!sendOrderConfirmation($orderId, $customerId)) {
+                        error_log('The confirmation e-mail for order ' . $orderId . ' was not sent');
+                    }
+                } catch (Throwable $e) {
+                    error_log('The confirmation e-mail for order ' . $orderId . ' failed: ' . $e->getMessage());
+                }
+            }
             exit;
         }
     }

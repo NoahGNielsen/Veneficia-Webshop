@@ -341,11 +341,25 @@ Logoet er Augusts tegning: et pentagram med månens faser i en ramme af to firka
 | Produktside | `product.php` → `products.css` | `.product-layout`: galleri (7/12) + sticky købsboks. Pris, lager ("Kun 3 på lager" ved 5 eller færre) og fragt følger den valgte variant. Købsfakta under knappen. Beskrivelse og tags under. "Mere fra kategorien" (4 kort). Købsbjælke på mobil. Ingen varianttabel (det står i chips og lagerlinjen) |
 | Kurv | `basket.php` → `products.css` | Trin 1, varelinjer (`.basket-lines`) + sticky opsummeringskort (`.summary`) med "Gå til kassen" (filled `--block`) og "Fortsæt med at handle". Ikke logget ind: "Log ind og gå til kassen" (filled) og **"Fortsæt som gæst"** (outlined), begge `--large --block` i `.summary__actions` (kolonne, 12px mellemrum). "Opdater" er tonal, og "Fjern" er en text-knap med ikon. Begge har varens navn som skjult tekst for skærmlæsere. |
 | Kasse | `checkout.php` → `products.css` | Trin 2. Fejlopsummeringen står øverst (`role="alert"`, `tabindex="-1"`, `autofocus`). `<aside class="summary">` med ordreoversigt og rabatkode står først i DOM'en, så ordren læses før man bestiller (og står først på mobil). Fra 840px står leveringsformularen til venstre og oversigten til højre. Som gæst starter formularen med "Du handler som gæst. Har du en konto? Log ind" (`.checkout-customer`) og felterne E-mail, Fornavn og Efternavn; "Gem adressen" vises kun for kunder med konto. Totalen gentages lige over knappen **"Bestil og betal"**. En godkendt rabatkode giver et succesbanner med "magisk støv" (`.magic-dust`, 600ms, kun opacity og transform). |
-| Ordrebekræftelse | `ordreConfimation.php` → `products.css` | Trin 3, bue med måne, "Tak for din ordre, navn!", ordrenummer i Lora, kort med levering + varer, "Shop videre". `@media print` |
+| Ordrebekræftelse | `ordreConfimation.php` → `products.css` | Trin 3, bue med måne, "Tak for din ordre, navn!", "… sender en ordrebekræftelse til **e-mail**", ordrenummer i Lora, kort med levering + varer, "Shop videre". `@media print` |
 | Log ind / Opret | `userMgmt/*.php` → `usermgnt.css` | Hele logoet som link + centreret kort (Lærred, radius 28, elevation 1) |
 | Fejlsider (10) | `statusCodesPages/*.php` → `statusCodePage.css` | Dansk, hele logoet øverst som link til forsiden, statuskode i Cinzel (Mosgrøn), venlig h1, "Til forsiden" + "Se produkterne". **Ingen navbar** (rammer databasen). |
 | Juridiske | `legal/*.php` → (kun mainStyle) | Side-skal: navbar, h1, "Teksten er på vej.", footer |
 | Admin | `admin/*.php` → `admin.css` (+ `usermgnt.css` til formular-kortene) | Sidebjælke til venstre (se Component Specs), arbejdsfladen på Pergament ved siden af, butikkens footer er skjult. **Overblik** (`admin/index.php`): dato og hilsen efter tid på dagen ("God eftermiddag, august"), hurtige handlinger (filled "Pak ordrer (n)" når der er betalte ordrer, ellers "Ny vare"), og et bento-gitter (`grid-template-areas`, 1/2/4 kolonner efter sin egen bredde med container queries): fire nøgletal (venter på pakning, ordrer og salg de sidste 30 dage mod de 30 før, varer med antal udsolgte varianter), ordrer pr. dag i 14 dage, de fem nyeste ordrer, ordrernes vej (antal pr. status) og udsolgte varianter. Alle tal linker til siden, hvor de håndteres. **Ordrer:** søgefelt i toppen og status som chips med antal (ét klik i stedet for en select og en knap), status som pille i tabellen. Tabeller på Lærred med Pergament-hoved og Sand-linjer, tal højrestillet, og hele rækken er klikbar. "Slet" (`button[name="delete"]`) er outlined i fejlfarven. `itemForm.js`' knapper er tonale. Formularerne i `.auth-form`/`.item-form` har 8px fra label til felt og 20px mellem felterne. Layout og adfærd er uændret. |
+
+---
+
+## E-mails
+
+Mailprogrammer kan ikke læse `mainStyle.css` eller CSS-variabler, og de smider ofte `<style>` og webfonte væk. Derfor er
+mails **tabeller med inline styles** og den eneste undtagelse fra "rå hex kun i `:root`": `EMAIL_PALETTE` i
+`assets/php/orderEmail.php` er en kopi af råpaletten, og den skal ændres sammen med `:root`. Fontene har fallbacks:
+Raleway → Segoe UI/Helvetica/Arial, Lora → Georgia, Cinzel → Georgia. Ingen billeder (de bliver ofte blokeret), så logoet
+er wordmarket som tekst. Hver mail har også en ren tekst-udgave.
+
+| Mail | Fil | Mønster |
+|---|---|---|
+| **Ordrebekræftelse** | `assets/php/orderEmail.php` (sendes af `checkout.php`) | Pergament bag et Lærred-kort (max 600px, radius 16, Sand-kant). Mosgrønt bånd med "Veneficia" i Pergament. Samme indhold og ord som `/ordreConfimation`: "Tak for din ordre, navn!", ordrenummer i Lora, "Bestilt" (Oliven), Leveres til, Varer (navn, variant og "antal × pris" i Oliven, linjepris til højre, Sand-linjer), Rabat, Fragt, Total (Lora 600 20px). Filled-knap "Shop videre" (Ametyst, fuldt rund, 48px). Kunder med konto får også linket "Se ordren på siden". Footer i Oliven 14px. Emne: "Ordrebekræftelse (ordre N) - Veneficia" |
 
 ---
 

@@ -55,7 +55,8 @@
   :root {
     /* Raw palette (MASTER.md's Danish names in brackets). Only used right here, to build the tokens below.
        theme-color in header.php and theme_color in manifest.json are --palette-moss (the top app bar);
-       background_color in manifest.json is --palette-parchment (--color-background). */
+       background_color in manifest.json is --palette-parchment (--color-background).
+       EMAIL_PALETTE in assets/php/orderEmail.php copies this palette for e-mails (which can't read CSS variables). */
     --palette-parchment: #F5F0E6; /* Pergament */
     --palette-canvas: #FFFCF5; /* Lærred */
     --palette-sand: #DED5C3; /* Sand */
