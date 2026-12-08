@@ -15,6 +15,21 @@ const MAIL_DEFAULT_FROM_NAME = 'Veneficia';
 const MAIL_SMTP_HOST = 'smtp.simply.com';
 const MAIL_SMTP_PORT = 587;    // STARTTLS, which is required before logging in; 465 (TLS from the first byte) also works
 const MAIL_SMTP_TIMEOUT = 15;  // seconds, for the connection and for each reply
+const MAIL_LOG_MAX_BYTES = 1048576; // mail.log is moved to mail.log.old past this, so it can't fill the disk
+
+// Writes one line about the shop's e-mails to mail.log, next to config.php above the web root (FTP reaches it, the web
+// doesn't), and to PHP's own log. Simply's control panel lists PHP's errors and may leave out what error_log() writes,
+// so mail.log is where to see what happened to an e-mail. Never the recipient (personal data) or the password.
+function mailLog(string $line): void
+{
+    error_log("sendMail: $line");
+    $file = dirname($_SERVER['DOCUMENT_ROOT']) . '/mail.log';
+    if (is_file($file) && filesize($file) > MAIL_LOG_MAX_BYTES) {
+        @rename($file, "$file.old");
+    }
+    @file_put_contents($file, date('Y-m-d H:i:s') . " $line
+", FILE_APPEND | LOCK_EX);
+}
 
 // Sends one e-mail as multipart/alternative: $html for mail programs that show HTML, $text for the rest (and for spam
 // filters, which trust a mail with a plain-text part more). Returns whether the mail server accepted it.
@@ -33,7 +48,7 @@ function sendMail(string $to, string $subject, string $html, string $text): bool
     $port = is_int($config['smtpPort'] ?? null) ? $config['smtpPort'] : MAIL_SMTP_PORT;
 
     if ($password === '') {
-        error_log('sendMail: no addressPassword in mail_config in config.php');
+        mailLog('no addressPassword in mail_config in config.php');
         return false;
     }
     // The addresses go into SMTP commands and headers. FILTER_VALIDATE_EMAIL refuses control characters, and nothing
@@ -41,7 +56,7 @@ function sendMail(string $to, string $subject, string $html, string $text): bool
     $safe = fn(string $address): bool => strlen($address) <= 254 && filter_var($address, FILTER_VALIDATE_EMAIL)
         && !preg_match('/[\s<>]/', $address);
     if (!$safe($to) || !$safe($from) || ($replyTo !== null && !$safe($replyTo))) {
-        error_log('sendMail: invalid recipient, sender or reply-to address');
+        mailLog('invalid recipient, sender or reply-to address');
         return false;
     }
 
@@ -93,7 +108,7 @@ function smtpSend(string $host, int $port, string $user, string $password, strin
     $socket = @stream_socket_client(($implicitTls ? 'ssl://' : 'tcp://') . "$host:$port", $errno, $errstr,
         MAIL_SMTP_TIMEOUT, STREAM_CLIENT_CONNECT, $context);
     if ($socket === false) {
-        error_log("sendMail: could not connect to $host:$port ($errno $errstr)");
+        mailLog("could not connect to $host:$port ($errno $errstr)");
         return false;
     }
     stream_set_timeout($socket, MAIL_SMTP_TIMEOUT);
@@ -161,10 +176,10 @@ function smtpSend(string $host, int $port, string $user, string $password, strin
         $write("QUIT\r\n");
         // A receipt in the log too, without the recipient: the server's queue id is what Simply's support needs to
         // trace a mail that was accepted but never arrived, and the line shows that sending works
-        error_log("sendMail: $host accepted the mail (" . substr(trim($accepted), 0, 200) . ')');
+        mailLog("$host accepted the mail (" . substr(trim($accepted), 0, 200) . ')');
         return true;
     } catch (RuntimeException $e) {
-        error_log("sendMail: $host:$port refused the mail at " . $e->getMessage());
+        mailLog("$host:$port refused the mail at " . $e->getMessage());
         return false;
     } finally {
         fclose($socket);

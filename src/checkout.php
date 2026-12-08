@@ -292,10 +292,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 try {
                     if (!sendOrderConfirmation($orderId, $customerId)) {
-                        error_log('The confirmation e-mail for order ' . $orderId . ' was not sent');
+                        mailLog('the confirmation e-mail for order ' . $orderId . ' was not sent');
                     }
                 } catch (Throwable $e) {
-                    error_log('The confirmation e-mail for order ' . $orderId . ' failed: ' . $e->getMessage());
+                    mailLog('the confirmation e-mail for order ' . $orderId . ' failed: ' . $e->getMessage());
                 }
             }
             exit;
