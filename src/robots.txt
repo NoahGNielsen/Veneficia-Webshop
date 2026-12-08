@@ -40,6 +40,14 @@ Allow: /
 Disallow: /assets/php/
 Disallow: /.well-known/
 Disallow: /admin/
+# The product lists' search, sort and stock filter (?q=, ?sort=, ?lager=) are views of the same list and noindex.
+# Every list links to each of them, so crawling them multiplies into hundreds of useless URLs.
+Disallow: /*?q=
+Disallow: /*&q=
+Disallow: /*?sort=
+Disallow: /*&sort=
+Disallow: /*?lager=
+Disallow: /*&lager=
 
 User-agent: *
 Content-Signal: ai-train=no, search=yes, ai-input=yes
@@ -47,6 +55,12 @@ Allow: /
 Disallow: /assets/php/
 Disallow: /.well-known/
 Disallow: /admin/
+Disallow: /*?q=
+Disallow: /*&q=
+Disallow: /*?sort=
+Disallow: /*&sort=
+Disallow: /*?lager=
+Disallow: /*&lager=
 
 Sitemap: https://veneficia.noahgajnielsen.dk/sitemap.xml
 Sitemap: https://veneficia.noahgajnielsen.dk/sitemap-categories.xml
