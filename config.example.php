@@ -11,7 +11,7 @@ $GLOBALS['db_config'] = [
 // src/assets/php/mail.php. fromAddress is a mail account created at Simply and addressPassword its password. Its domain
 // needs an SPF record with include:spf.simply.com, or the mails are refused (see mail.php).
 // replyTo is optional: where customers' replies go (the mailbox at Simply receives nothing, as the MX is at Proton).
-// smtpHost and smtpPort are optional too: smtp.simply.com and 587 (STARTTLS) unless set.
+// smtpHost and smtpPort are optional too: websmtp.simply.com and 587 (STARTTLS) unless set.
 $GLOBALS['mail_config'] = [
     'fromAddress' => 'noreply-veneficia@noahgajnielsen.dk',
     'fromName' => 'Veneficia',

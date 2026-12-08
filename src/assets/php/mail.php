@@ -1,19 +1,21 @@
 <?php
-// Sends the shop's e-mails through Simply's mail server (smtp.simply.com) over authenticated SMTP, with PHP's own
-// sockets, so no library has to be deployed. The account is $GLOBALS['mail_config'] in config.php, one level above the
-// web root (see config.example.php): fromAddress is a mailbox at Simply and addressPassword its password.
+// Sends the shop's e-mails through Simply's mail server for scripts (websmtp.simply.com) over authenticated SMTP, with
+// PHP's own sockets, so no library has to be deployed. The account is $GLOBALS['mail_config'] in config.php, one level
+// above the web root (see config.example.php): fromAddress is a mailbox at Simply and addressPassword its password.
 //
 // Why not PHP's mail(): on Simply's web hosting it goes out through localsmtp.web.simply.com (94.231.103.98), which
 // isn't in spf.simply.com and doesn't DKIM-sign. noahgajnielsen.dk's DMARC policy is p=reject and covers its
-// subdomains, so Gmail and Outlook refused every mail. Mail sent through smtp.simply.com leaves from the servers
+// subdomains, so Gmail and Outlook refused every mail. Mail sent through websmtp.simply.com leaves from a server
 // spf.simply.com lists, so it passes SPF (and DMARC) as long as fromAddress's domain has an SPF record with
 // include:spf.simply.com, which noahgajnielsen.dk has. The mailbox only sends: the domain's MX records stay at Proton.
 
 // The live shop, for links in e-mails (they can't be relative, and HTTP_HOST comes from the visitor)
 const SHOP_URL = 'https://veneficia.noahgajnielsen.dk';
 const MAIL_DEFAULT_FROM_NAME = 'Veneficia';
-const MAIL_SMTP_HOST = 'smtp.simply.com';
-const MAIL_SMTP_PORT = 587;    // STARTTLS, which is required before logging in; 465 (TLS from the first byte) also works
+// Not smtp.simply.com: that one is for mail programs and refuses web servers ("Relay from servers and automated mails
+// are not allowed, use websmtp.simply.com instead")
+const MAIL_SMTP_HOST = 'websmtp.simply.com';
+const MAIL_SMTP_PORT = 587;    // STARTTLS, which is required before logging in (port 465 would be TLS from the first byte)
 const MAIL_SMTP_TIMEOUT = 15;  // seconds, for the connection and for each reply
 const MAIL_LOG_MAX_BYTES = 1048576; // mail.log is moved to mail.log.old past this, so it can't fill the disk
 
