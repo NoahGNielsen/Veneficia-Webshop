@@ -157,8 +157,11 @@ function smtpSend(string $host, int $port, string $user, string $password, strin
         if (!$write(preg_replace('/^\./m', '..', $message) . ".\r\n")) {
             throw new RuntimeException('message: the connection broke');
         }
-        $expect('message', null, [250]);
+        $accepted = $expect('message', null, [250]);
         $write("QUIT\r\n");
+        // A receipt in the log too, without the recipient: the server's queue id is what Simply's support needs to
+        // trace a mail that was accepted but never arrived, and the line shows that sending works
+        error_log("sendMail: $host accepted the mail (" . substr(trim($accepted), 0, 200) . ')');
         return true;
     } catch (RuntimeException $e) {
         error_log("sendMail: $host:$port refused the mail at " . $e->getMessage());
