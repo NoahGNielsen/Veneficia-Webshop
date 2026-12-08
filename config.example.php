@@ -7,11 +7,14 @@ $GLOBALS['db_config'] = [
     'password' => '...',
     'dbname' => '...'
 ];
-// Who the shop's e-mails (order confirmations) come from. Read by src/assets/php/mail.php. fromAddress must be on a
-// domain with an SPF record that allows the web host (see mail.php), or the mails are refused or flagged as phishing.
-// replyTo is optional: where customers' replies go.
+// The mailbox the shop's e-mails (order confirmations) are sent from, through Simply's mail server. Read by
+// src/assets/php/mail.php. fromAddress is a mail account created at Simply and addressPassword its password. Its domain
+// needs an SPF record with include:spf.simply.com, or the mails are refused (see mail.php).
+// replyTo is optional: where customers' replies go (the mailbox at Simply receives nothing, as the MX is at Proton).
+// smtpHost and smtpPort are optional too: smtp.simply.com and 587 (STARTTLS) unless set.
 $GLOBALS['mail_config'] = [
-    'fromAddress' => 'noreply@veneficia.noahgajnielsen.dk',
+    'fromAddress' => 'noreply-veneficia@noahgajnielsen.dk',
     'fromName' => 'Veneficia',
+    'addressPassword' => '...',
     // 'replyTo' => 'kontakt@...',
 ];
