@@ -7,9 +7,11 @@ Options -Indexes
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
     # Only our own files may run or load, so injected HTML can't run a script or send data (a card skimmer) to another
     # server. No inline scripts or style="" either: put scripts in assets/js and styles in assets/css. blob: is for the
-    # image previews in /admin/item. When a payment gateway is added, its address goes in form-action (and wherever
-    # else its docs say). uploads/.htaccess sets a stricter policy of its own.
-    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
+    # image previews in /admin/item. data: is for the icons and the paper texture that mainStyle.css draws itself
+    # (data: URIs in :root): an image can't run a script or send anything anywhere, and inlined they cost no requests.
+    # When a payment gateway is added, its address goes in form-action (and wherever else its docs say).
+    # uploads/.htaccess sets a stricter policy of its own.
+    Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'"
 </IfModule>
 
 # ==============================================================================

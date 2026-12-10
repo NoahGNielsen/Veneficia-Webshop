@@ -233,6 +233,7 @@ Bland "on"-farven (`--ctx-state` eller komponentens forgrund) ind i baggrunden m
 - Side-CSS (`homepage.css`, `products.css`, `usermgnt.css`, `statusCodePage.css`, `admin.css`) ligger i `@layer pages`.
 - **Al CSS ligger i et lag.** CSS uden lag vinder ellers over alt.
 - Hold specificiteten lav med `:where()`, og brug klassenavne i kebab-case.
+- **CSP'en** (`src/.htaccess`) tillader ikke `style=""`, `<style>` eller inline-scripts. Værdier pr. element går i HTML- eller SVG-attributter (se Søjlediagram), aldrig i `style`. Billeder må komme fra siden selv, `blob:` og `data:`. `data:` er til ikonerne og papir-teksturen i `:root` i `mainStyle.css`, og de koster derfor ingen requests. Test nye sider med CSP-headeren på, for den lokale server sender den ikke.
 - Budget (uminificeret): `mainStyle.css` < ca. 46 kB (søgning, købsbjælke og kort kom med i analysen), `products.css` < ca. 20 kB, andre side-CSS < ca. 15 kB, `admin.css` ca. 20 kB (kun personalet). Komprimeret af serveren er det ca. en femtedel.
 
 ---
