@@ -21,6 +21,23 @@ $page = filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_
 
 $db = getDb();
 
+// "Marker pakket" etc.: moves one order a step on, then back to the same filter, search and page as a GET (PRG)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $advanceId = filter_var($_POST['advance'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $advanceFrom = is_string($_POST['advanceFrom'] ?? null) ? $_POST['advanceFrom'] : '';
+    if (!checkCsrf($_POST['csrfToken'] ?? null)) {
+        $_SESSION['ordersFlash'] = ['error', 'Siden var udløbet. Prøv igen.'];
+    } elseif ($advanceId && advanceOrderStatus($advanceId, $advanceFrom)) {
+        $_SESSION['ordersFlash'] = ['success', 'Ordre #' . $advanceId . ' er nu ' . mb_strtolower(orderStatusLabel(nextOrderStatus($advanceFrom))) . '.'];
+    } elseif ($advanceId) {
+        $_SESSION['ordersFlash'] = ['error', 'Ordre #' . $advanceId . ' blev ikke flyttet, den har allerede fået en anden status.'];
+    }
+    header('Location: ' . ordersUrl($status, $search, $page), true, 303);
+    exit;
+}
+$flash = $_SESSION['ordersFlash'] ?? null;
+unset($_SESSION['ordersFlash']);
+
 // Number of orders per status, for the filter (one query, uses the ordreStatus index)
 $statusCounts = $db->query('SELECT ordreStatus, COUNT(*) FROM VeneficiaOrdre GROUP BY ordreStatus')->fetchAll(PDO::FETCH_KEY_PAIR);
 
@@ -112,6 +129,13 @@ if ($orders) {
                 <?php endforeach; ?>
             </ul>
         </nav>
+        <?php if ($flash): ?>
+            <?php if ($flash[0] === 'success'): ?>
+                <p class="admin-success" role="status"><?= htmlspecialchars($flash[1]) ?></p>
+            <?php else: ?>
+                <p role="alert"><?= htmlspecialchars($flash[1]) ?></p>
+            <?php endif; ?>
+        <?php endif; ?>
         <?php if ($search !== ''): ?>
             <p class="admin-filter-note">Søgning: <strong><?= htmlspecialchars($search) ?></strong> <a href="<?= htmlspecialchars(ordersUrl($status, '')) ?>">Ryd søgningen</a></p>
         <?php endif; ?>
@@ -121,7 +145,7 @@ if ($orders) {
         <?php else: ?>
             <table class="admin-table">
                 <thead>
-                    <tr><th>Ordre</th><th>Bestilt</th><th>Kunde</th><th class="num">Varer</th><th class="num">Total</th><th>Status</th></tr>
+                    <tr><th>Ordre</th><th>Bestilt</th><th>Kunde</th><th class="num">Varer</th><th class="num">Total</th><th>Status</th><th><span class="visually-hidden">Næste trin</span></th></tr>
                 </thead>
                 <tbody>
                     <?php foreach ($orders as $order): ?>
@@ -137,6 +161,7 @@ if ($orders) {
                             <td class="num"><?= (int)$line['itemCount'] ?></td>
                             <td class="num"><?= formatPrice($orderTotal) ?></td>
                             <td><span class="status status--<?= htmlspecialchars($order['ordreStatus']) ?>"><?= htmlspecialchars(orderStatusLabel($order['ordreStatus'])) ?></span></td>
+                            <td class="admin-table__action"><?= advanceOrderForm($id, $order['ordreStatus'], ordersUrl($status, $search, $page)) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

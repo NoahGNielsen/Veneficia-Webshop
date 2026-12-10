@@ -53,6 +53,22 @@ for ($i = 13; $i >= 0; $i--) {
 $dayMax = max(1, ...array_column($days, 'count'));
 $dayTotal = array_sum(array_column($days, 'count'));
 
+// The y-axis: a round step (1, 2, 5, 10, 20, 50 ...) giving at most 5 intervals, and the top of the axis a whole
+// number of steps at or above the busiest day. The bars are scaled to that top, so they line up with the grid.
+function dashboardAxisStep(int $max): int
+{
+    for ($magnitude = 1; ; $magnitude *= 10) {
+        foreach ([1, 2, 5] as $factor) {
+            if ($factor * $magnitude * 5 >= $max) {
+                return $factor * $magnitude;
+            }
+        }
+    }
+}
+$axisStep = dashboardAxisStep($dayMax);
+$axisMax = (int)ceil($dayMax / $axisStep) * $axisStep;
+$axisTicks = range($axisMax, 0, -$axisStep); // top first, as they're read
+
 // The five newest orders
 $recent = $db->query(
     'SELECT o.ordreID, o.ordreStatus, o.ordredAt, o.shippingPrice, o.discountAmount,
@@ -133,16 +149,43 @@ $today = ucfirst(DASHBOARD_WEEKDAYS[(int)$now->format('w')]) . ' ' . $now->forma
             <section class="panel panel--chart" aria-labelledby="dag-titel">
                 <h2 id="dag-titel">Ordrer pr. dag</h2>
                 <p class="panel__note"><?= $dayTotal === 1 ? '1 ordre' : $dayTotal . ' ordrer' ?> de sidste 14 dage</p>
-                <ol class="bar-chart" style="--max: <?= $dayMax ?>">
-                    <?php foreach ($days as $day): ?>
-                        <?php // Today and the busiest day show their number; the rest on hover ?>
-                        <li class="bar-chart__day<?= $day['today'] ? ' bar-chart__day--today' : '' ?><?= $day['count'] > 0 && $day['count'] === $dayMax ? ' bar-chart__day--max' : '' ?>" style="--value: <?= $day['count'] ?>">
-                            <span class="bar-chart__bar" aria-hidden="true"><span class="bar-chart__tip"><?= $day['count'] ?></span></span>
-                            <span class="bar-chart__date" aria-hidden="true"><?= $day['today'] ? 'I dag' : $day['short'] ?></span>
-                            <span class="visually-hidden"><?= htmlspecialchars(ucfirst($day['long'])) ?>: <?= $day['count'] === 1 ? '1 ordre' : $day['count'] . ' ordrer' ?></span>
-                        </li>
-                    <?php endforeach; ?>
-                </ol>
+                <?php // No style="" anywhere: the Content Security Policy blocks it. Each day is an SVG filling its column,
+                      // the bar a <rect> whose y and height attributes (which CSP allows) are its share of the axis, and its
+                      // number SVG text right above it. The ticks and grid lines are spaced by flexbox. ?>
+                <div class="bar-chart">
+                    <div class="bar-chart__axis" aria-hidden="true">
+                        <?php foreach ($axisTicks as $tick): ?>
+                            <span><?= $tick ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                    <div class="bar-chart__grid" aria-hidden="true">
+                        <?php foreach ($axisTicks as $tick): ?>
+                            <span></span>
+                        <?php endforeach; ?>
+                    </div>
+                    <ol class="bar-chart__days">
+                        <?php foreach ($days as $day): ?>
+                            <?php // Today and the busiest day show their number; the rest on hover ?>
+                            <li class="bar-chart__day<?= $day['today'] ? ' bar-chart__day--today' : '' ?><?= $day['count'] > 0 && $day['count'] === $dayMax ? ' bar-chart__day--max' : '' ?>">
+                                <?php $share = round($day['count'] / $axisMax * 100, 2); // the bar's height in % of the axis ?>
+                                <svg class="bar-chart__plot" aria-hidden="true" focusable="false">
+                                    <?php // The bar is clipped to the plot (the inner SVG): one rect with 4px corners from the value down past
+                                          // the baseline, so only its top is rounded. A day without orders is a 2px stub on the baseline. ?>
+                                    <svg overflow="hidden">
+                                        <?php if ($share > 0): ?>
+                                            <rect class="bar-chart__bar" y="<?= 100 - $share ?>%" width="100%" height="100%" rx="4"/>
+                                        <?php else: ?>
+                                            <rect class="bar-chart__bar" y="100%" width="100%" height="2" transform="translate(0 -2)"/>
+                                        <?php endif; ?>
+                                    </svg>
+                                    <text class="bar-chart__tip" x="50%" y="<?= 100 - $share ?>%" dy="-6" text-anchor="middle"><?= $day['count'] ?></text>
+                                </svg>
+                                <span class="bar-chart__date" aria-hidden="true"><?= $day['today'] ? 'I dag' : $day['short'] ?></span>
+                                <span class="visually-hidden"><?= htmlspecialchars(ucfirst($day['long'])) ?>: <?= $day['count'] === 1 ? '1 ordre' : $day['count'] . ' ordrer' ?></span>
+                            </li>
+                        <?php endforeach; ?>
+                    </ol>
+                </div>
             </section>
 
             <section class="panel panel--recent" aria-labelledby="nye-titel">

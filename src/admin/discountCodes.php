@@ -10,6 +10,12 @@ const DISCOUNT_TYPES = [
     'amount' => 'Rabat på hele ordren (kr.)',
 ];
 const DISCOUNT_DATE_FORMAT = 'Y-m-d\TH:i'; // what <input type="datetime-local"> sends
+// Whether a code works right now, as a status pill (the word carries it, the colour only helps)
+const DISCOUNT_STATES = [
+    'active' => 'Aktiv',
+    'upcoming' => 'Kommende',
+    'expired' => 'Udløbet',
+];
 
 // A posted value as a trimmed string. An array where a single value was expected counts as empty.
 function postedString(mixed $value): string
@@ -140,10 +146,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $codes = $db->query(
-    'SELECT d.discountCodeID, d.codeName, d.code, d.validAt, d.validUntil, d.discountType, d.discountAmount, i.itemName,
-            (d.validAt <= NOW() AND (d.validUntil IS NULL OR d.validUntil > NOW())) AS isActive
+    "SELECT d.discountCodeID, d.codeName, d.code, d.validAt, d.validUntil, d.discountType, d.discountAmount, i.itemName,
+            CASE WHEN d.validAt > NOW() THEN 'upcoming'
+                 WHEN d.validUntil IS NOT NULL AND d.validUntil <= NOW() THEN 'expired'
+                 ELSE 'active' END AS state
      FROM VeneficiaDiscountCodes d LEFT JOIN VeneficiaItems i ON i.itemId = d.itemId
-     ORDER BY d.discountCodeID DESC'
+     ORDER BY d.discountCodeID DESC"
 )->fetchAll();
 ?>
 <!DOCTYPE html>
@@ -158,29 +166,32 @@ $codes = $db->query(
 </head>
 <body>
     <?php include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/adminBar.php'; ?>
-    <main id="indhold" class="admin-page">
+    <main id="indhold" class="admin-page admin-page--wide-list">
         <section>
             <h1>Rabatkoder</h1>
             <?php if (!$codes): ?>
                 <p>Der er ingen rabatkoder endnu.</p>
             <?php else: ?>
+                <?php // Five columns, so the table fits next to the form card on a laptop: the code with its internal name
+                      // under it, and the two dates as one period ?>
                 <table class="admin-table">
                     <thead>
-                        <tr><th>Navn</th><th>Kode</th><th>Rabat</th><th>Gælder fra</th><th>Gælder til</th><th>Aktiv</th><th></th></tr>
+                        <tr><th>Kode</th><th>Rabat</th><th>Periode</th><th>Status</th><th><span class="visually-hidden">Slet</span></th></tr>
                     </thead>
                     <tbody>
                         <?php foreach ($codes as $code): ?>
                             <tr>
-                                <td><?= htmlspecialchars($code['codeName']) ?></td>
-                                <td><?= htmlspecialchars($code['code']) ?></td>
+                                <td><strong class="nowrap"><?= htmlspecialchars($code['code']) ?></strong><br><span class="text-muted"><?= htmlspecialchars($code['codeName']) ?></span></td>
                                 <td><?= htmlspecialchars(formatDiscount($code)) ?></td>
-                                <td><?= htmlspecialchars(date('d-m-Y H:i', strtotime($code['validAt']))) ?></td>
-                                <td><?= $code['validUntil'] === null ? '-' : htmlspecialchars(date('d-m-Y H:i', strtotime($code['validUntil']))) ?></td>
-                                <td><?= $code['isActive'] ? 'Ja' : 'Nej' ?></td>
-                                <td>
-                                    <form method="post" action="/admin/discountCodes" data-confirm="Slet rabatkoden?">
+                                <td class="nowrap">
+                                    <?= htmlspecialchars(date('d-m-Y H:i', strtotime($code['validAt']))) ?> –<br>
+                                    <?= $code['validUntil'] === null ? '<span class="text-muted">Ingen slutdato</span>' : htmlspecialchars(date('d-m-Y H:i', strtotime($code['validUntil']))) ?>
+                                </td>
+                                <td><span class="status status--<?= htmlspecialchars($code['state']) ?>"><?= DISCOUNT_STATES[$code['state']] ?></span></td>
+                                <td class="admin-table__action">
+                                    <form method="post" action="/admin/discountCodes" data-confirm="Slet rabatkoden <?= htmlspecialchars($code['code']) ?>?">
                                         <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
-                                        <button type="submit" name="delete" value="<?= (int)$code['discountCodeID'] ?>">Slet</button>
+                                        <button type="submit" name="delete" value="<?= (int)$code['discountCodeID'] ?>" aria-label="Slet rabatkoden <?= htmlspecialchars($code['code']) ?>">Slet</button>
                                     </form>
                                 </td>
                             </tr>

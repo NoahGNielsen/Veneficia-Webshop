@@ -15,6 +15,44 @@ function orderStatusLabel(string $status): string
     return ORDER_STATUSES[$status] ?? $status;
 }
 
+// The status an order moves on to from $status ('paid' -> 'packed' ...), or null for the last one or an unknown status
+function nextOrderStatus(string $status): ?string
+{
+    $statuses = array_keys(ORDER_STATUSES);
+    $index = array_search($status, $statuses, true);
+    return $index === false ? null : ($statuses[$index + 1] ?? null);
+}
+
+// Moves an order one step on, but only if it still has the status $from: a double click, or two employees clicking at
+// once, can't make it skip a step. True if the order moved.
+function advanceOrderStatus(int $orderId, string $from): bool
+{
+    $to = nextOrderStatus($from);
+    if ($to === null) {
+        return false;
+    }
+    $stmt = getDb()->prepare('UPDATE VeneficiaOrdre SET ordreStatus = ? WHERE ordreID = ? AND ordreStatus = ?');
+    $stmt->execute([$to, $orderId, $from]);
+    return $stmt->rowCount() === 1;
+}
+
+// The small form with the button that moves an order one step on ("Marker pakket"), posted to $action. Empty when the
+// order is at its last step. $class goes on the button.
+function advanceOrderForm(int $orderId, string $status, string $action, string $class = 'button--tonal'): string
+{
+    $to = nextOrderStatus($status);
+    if ($to === null) {
+        return '';
+    }
+    $label = mb_strtolower(ORDER_STATUSES[$to]);
+    return '<form class="advance-form" method="post" action="' . htmlspecialchars($action) . '">'
+        . '<input type="hidden" name="csrfToken" value="' . htmlspecialchars(csrfToken()) . '">'
+        . '<input type="hidden" name="advanceFrom" value="' . htmlspecialchars($status) . '">'
+        . '<button type="submit" class="advance-button ' . htmlspecialchars($class) . '" name="advance" value="' . $orderId . '"'
+        . ' aria-label="Marker ordre #' . $orderId . ' som ' . htmlspecialchars($label) . '">'
+        . 'Marker ' . htmlspecialchars($label) . '</button></form>';
+}
+
 // One order as the customer sees it (/ordreConfimation and the confirmation e-mail): delivery, name, e-mail, discount
 // code, shipping, plus 'lines' (name, variant, quantity, price) and 'total'. $customerId is the order's owner, or null
 // for a guest order. The owner is in the WHERE, so a wrong owner gets null, as does an order that doesn't exist.

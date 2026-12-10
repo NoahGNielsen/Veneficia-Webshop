@@ -206,10 +206,18 @@
     font-size: var(--font-size-headline-medium);
   }
 
-  /* A list next to its form card (categories, discount codes, employees) */
+  /* A list next to its form card (categories, discount codes, employees). A table that is still too wide for its
+     column scrolls inside it instead of sliding in under the form card. */
   body > main.admin-page:not(.admin-list, .admin-home) > section {
     flex: 1 1 440px;
     min-width: 0;
+    overflow-x: auto;
+  }
+
+  /* A list with more columns (discount codes) needs more room before the form card goes beside it; with less, the
+     card wraps under the list */
+  body > main.admin-page.admin-page--wide-list > section {
+    flex-basis: 640px;
   }
 
   body > main.admin-page:not(.admin-list, .admin-home) > .auth-form {
@@ -323,6 +331,44 @@
     margin: 0;
   }
 
+  .admin-table .nowrap {
+    white-space: nowrap;
+  }
+
+  /* The last column holds a row's button (Slet, Marker pakket): right-aligned, never wrapping */
+  .admin-table__action {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* "Marker pakket" etc.: the button that moves an order one step on. In the order list it is compact and tonal, and
+     above the row's link (.admin-row), so a click on it doesn't open the order. */
+  .advance-form {
+    margin: 0;
+  }
+
+  .admin-table .advance-button {
+    z-index: 1;
+    min-height: 36px;
+    padding: 6px var(--space-4);
+  }
+
+  /* The order page: the next step (filled) and the status select on one row */
+  .order-status-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .order-status-actions > form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+
   /* On small screens a wide table scrolls inside itself instead of the page */
   @media (max-width: 839.98px) {
     .admin-table {
@@ -400,6 +446,18 @@
   }
 
   .status--delivered {
+    border-color: var(--color-outline);
+    background: transparent;
+    color: var(--color-on-surface-variant);
+  }
+
+  /* Discount codes: running (green), not started yet (Sand), over (outlined, like a finished order) */
+  .status--active {
+    background: var(--color-success-container);
+    color: var(--color-success);
+  }
+
+  .status--expired {
     border-color: var(--color-outline);
     background: transparent;
     color: var(--color-on-surface-variant);
@@ -567,29 +625,76 @@
     margin-top: 0;
   }
 
-  /* Orders per day: one series in Mosgrøn (8.96:1 on Lærred), 4px rounded tops on the baseline, 4px apart. Today
-     and the busiest day carry their number, the rest show it on hover (the whole column is the target). The visually
-     hidden text in each bar is the table view for screen readers. */
+  /* Orders per day: one series in Mosgrøn (8.96:1 on Lærred), 4px rounded tops on the baseline, 4px apart, against a
+     y-axis with round steps and recessive grid lines in Sand. Today and the busiest day carry their number, the rest
+     show it on hover (the whole column is the target). The visually hidden text in each day is the table view for
+     screen readers. No inline styles (the CSP blocks them): each bar is an SVG <rect> whose attributes carry its
+     share of the axis, and the ticks and grid lines are evenly spaced by flexbox. */
   /* The chart fills its panel, which is as tall as the newest orders next to it */
   .panel--chart {
     display: flex;
     flex-direction: column;
   }
 
+  /* Axis | plot on top, the dates under the plot. The days share the chart's two rows (subgrid), so every plot
+     cell is exactly as tall as the axis and the grid. */
   .bar-chart {
+    --tick-height: 16px;
     display: grid;
     flex: 1;
-    grid-template-columns: repeat(14, minmax(0, 1fr));
-    gap: 4px;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(160px, 1fr) auto;
+    column-gap: var(--space-2);
     min-height: 200px;
+    padding-top: var(--space-5);
+  }
+
+  /* Tick labels, top to bottom, each centred on its grid line (the column reaches half a label past both ends) */
+  .bar-chart__axis {
+    display: flex;
+    grid-area: 1 / 1;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-block: calc(var(--tick-height) / -2);
+    color: var(--color-on-surface-variant);
+    font-size: .75rem;
+    line-height: var(--tick-height);
+    text-align: right;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .bar-chart__grid {
+    display: flex;
+    grid-area: 1 / 2;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .bar-chart__grid > span {
+    height: 0;
+    border-top: 1px solid var(--color-outline-variant);
+  }
+
+  /* The bottom line is the dates' baseline */
+  .bar-chart__grid > span:last-child {
+    border-top-color: transparent;
+  }
+
+  .bar-chart__days {
+    display: grid;
+    grid-area: 1 / 2 / 3 / 3;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    grid-template-rows: subgrid;
+    gap: 0 4px;
     margin: 0;
-    padding: var(--space-5) 0 0;
+    padding: 0;
     list-style: none;
   }
 
   .bar-chart__day {
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
     border-radius: var(--radius-xs);
   }
 
@@ -597,25 +702,24 @@
     background: color-mix(in srgb, var(--color-secondary) 6%, transparent);
   }
 
+  /* The day's SVG fills its cell (overflow visible, so the number can sit above a full-height bar) */
+  .bar-chart__plot {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
   .bar-chart__bar {
-    position: relative;
-    align-self: end;
-    height: max(2px, calc(var(--value) / var(--max) * 100%));
-    border-radius: 4px 4px 0 0;
-    background: var(--color-secondary);
+    fill: var(--color-secondary);
   }
 
   .bar-chart__tip {
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    margin-bottom: var(--space-1);
-    color: var(--color-on-surface);
+    fill: var(--color-on-surface);
     font-size: .75rem;
     font-weight: 700;
     font-variant-numeric: lining-nums tabular-nums;
     opacity: 0;
-    transform: translateX(-50%);
   }
 
   :is(.bar-chart__day:hover, .bar-chart__day--today, .bar-chart__day--max) .bar-chart__tip {
@@ -624,7 +728,7 @@
 
   .bar-chart__date {
     padding-top: 6px;
-    border-top: 1px solid var(--color-outline-variant);
+    border-top: 1px solid var(--color-outline);
     color: var(--color-on-surface-variant);
     font-size: .75rem;
     text-align: center;

@@ -13,6 +13,15 @@ if ($orderId !== false && $orderId !== null && $_SERVER['REQUEST_METHOD'] === 'P
     $newStatus = $_POST['ordreStatus'] ?? null;
     if (!checkCsrf($_POST['csrfToken'] ?? null)) {
         $errors[] = 'Siden var udløbet. Prøv igen.';
+    } elseif (isset($_POST['advance'])) {
+        // "Marker pakket" etc.: one step on, only if the order still has the status the page showed
+        $advanceFrom = is_string($_POST['advanceFrom'] ?? null) ? $_POST['advanceFrom'] : '';
+        if (!advanceOrderStatus($orderId, $advanceFrom)) {
+            $errors[] = 'Ordren blev ikke flyttet, den har allerede fået en anden status.';
+        } else {
+            header('Location: /admin/order?id=' . $orderId . '&saved=1', true, 303);
+            exit;
+        }
     } elseif (!is_string($newStatus) || !isset(ORDER_STATUSES[$newStatus])) {
         $errors[] = 'Vælg en status fra listen.';
     } else {
@@ -88,19 +97,23 @@ $saved = isset($_GET['saved']) && !$errors;
 
         <p>Bestilt: <?= htmlspecialchars(date('d-m-Y H:i', strtotime($order['ordredAt']))) ?></p>
 
-        <form method="post" action="/admin/order?id=<?= (int)$order['ordreID'] ?>">
-            <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
-            <label for="ordreStatus">Status</label>
-            <select id="ordreStatus" name="ordreStatus">
-                <?php if (!isset(ORDER_STATUSES[$order['ordreStatus']])): ?>
-                    <option value="" selected><?= htmlspecialchars($order['ordreStatus']) ?></option>
-                <?php endif; ?>
-                <?php foreach (ORDER_STATUSES as $value => $label): ?>
-                    <option value="<?= htmlspecialchars($value) ?>" <?= $order['ordreStatus'] === $value ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <button type="submit">Gem status</button>
-        </form>
+        <?php // The usual next step as one filled button, and the select for anything else (or going back) ?>
+        <div class="order-status-actions">
+            <?= advanceOrderForm((int)$order['ordreID'], $order['ordreStatus'], '/admin/order?id=' . (int)$order['ordreID'], '') ?>
+            <form method="post" action="/admin/order?id=<?= (int)$order['ordreID'] ?>">
+                <input type="hidden" name="csrfToken" value="<?= htmlspecialchars(csrfToken()) ?>">
+                <label for="ordreStatus">Status</label>
+                <select id="ordreStatus" name="ordreStatus">
+                    <?php if (!isset(ORDER_STATUSES[$order['ordreStatus']])): ?>
+                        <option value="" selected><?= htmlspecialchars($order['ordreStatus']) ?></option>
+                    <?php endif; ?>
+                    <?php foreach (ORDER_STATUSES as $value => $label): ?>
+                        <option value="<?= htmlspecialchars($value) ?>" <?= $order['ordreStatus'] === $value ? 'selected' : '' ?>><?= htmlspecialchars($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <button type="submit" class="<?= nextOrderStatus($order['ordreStatus']) !== null ? 'button--outlined' : '' ?>">Gem status</button>
+            </form>
+        </div>
 
         <section>
             <h2>Kunde</h2>
