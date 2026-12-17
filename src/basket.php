@@ -8,7 +8,11 @@ startSession(false);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
     $variantId = filter_var($_POST['variantId'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $amount = filter_var($_POST['amount'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => BASKET_MAX_AMOUNT]]);
+    // More than BASKET_MAX_AMOUNT becomes BASKET_MAX_AMOUNT (setBasketAmount() caps it by stock too), not 1
+    $amount = filter_var($_POST['amount'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+    if (is_int($amount)) {
+        $amount = min($amount, BASKET_MAX_AMOUNT);
+    }
     $redirect = '/basket';
 
     // Checked before a session is created, so a refused (maybe cross-site) request never sets a cookie that could
@@ -25,20 +29,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         csrfToken(); // from now on this visitor's basket forms carry a token
         if ($action === 'add') {
             $stmt = getDb()->prepare(
-                'SELECT i.itemId, i.itemName, pc.categoryName
+                'SELECT i.itemId, i.itemName, pc.categoryName, v.varriantName, v.inventoryCount,
+                        (SELECT COUNT(*) FROM VeneficiaItemVariants o WHERE o.itemId = i.itemId) AS variantCount
                  FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId ' . PRODUCT_CATEGORY_JOIN . '
                  WHERE v.itemVariantId = ?'
             );
             $stmt->execute([$variantId]);
             $product = $stmt->fetch();
+            $wanted = is_int($amount) && $amount >= 1 ? $amount : 1;
+            $added = addToBasket($variantId, $wanted);
+            $name = '';
             if ($product) {
-                $redirect = productUrl((int)$product['itemId'], $product['itemName'], $product['categoryName']);
+                // Back to the product with the variant just added still chosen
+                $redirect = productUrl((int)$product['itemId'], $product['itemName'], $product['categoryName'])
+                    . '?variant=' . $variantId;
+                $name = $product['itemName']
+                    . ((int)$product['variantCount'] > 1 && $product['varriantName'] !== '' ? ' (' . $product['varriantName'] . ')' : '');
             }
-            $added = addToBasket($variantId, $amount === false || $amount === null || $amount < 1 ? 1 : $amount);
+            // Success messages end in "lagt i kurven.", which the pages show as good news
             setBasketMessage(match (true) {
-                $added === null => 'Varen findes ikke længere.',
+                $added === null || !$product => 'Varen findes ikke længere.',
                 $added === 0 => 'Der er ikke flere på lager, eller kurven er fuld.',
-                default => $added . ' lagt i kurven.',
+                $added < $wanted => ((int)$product['inventoryCount'] < BASKET_MAX_AMOUNT
+                        ? 'Der var kun ' . $added . ' mere på lager, så '
+                        : 'Du kan højst have ' . BASKET_MAX_AMOUNT . ' af en vare i kurven, så ')
+                    . $added . ' × ' . $name . ' er lagt i kurven.',
+                default => $added . ' × ' . $name . ' lagt i kurven.',
             });
         } elseif ($action === 'update' && $amount !== false && $amount !== null) {
             setBasketAmount($variantId, $amount);

@@ -92,13 +92,15 @@ $structuredData = [
 ];
 $structuredData = array_filter($structuredData, fn($v) => $v !== null);
 
-// For the page: the variant chosen from the start (the first one in stock), whether the basket message is good news,
-// and the category page that the breadcrumb and the sold-out box link to
+// For the page: the variant chosen from the start (?variant=7 when it's this product's and in stock, as /basket sends
+// back after "Læg i kurv" and a shared link carries; otherwise the first one in stock), whether the basket message is
+// good news, and the category page that the breadcrumb and the sold-out box link to. The canonical URL leaves
+// ?variant out, so search engines see one page per product.
+$requestedVariantId = filter_var($_GET['variant'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $defaultVariantId = null;
 foreach ($variants as $variant) {
-    if ((int)$variant['inventoryCount'] > 0) {
+    if ((int)$variant['inventoryCount'] > 0 && ($defaultVariantId === null || (int)$variant['itemVariantId'] === $requestedVariantId)) {
         $defaultVariantId = (int)$variant['itemVariantId'];
-        break;
     }
 }
 $basketMessageOk = $basketMessage !== null && str_ends_with($basketMessage, 'lagt i kurven.');
@@ -126,10 +128,16 @@ foreach ($variants as $variant) {
         $shownVariant = $variant;
     }
 }
+// What a variant is called on its chip and in the phone's buy bar
+$variantLabel = fn(array $variant): string => $types ? implode(' / ', $variant['values']) : (string)$variant['varriantName'];
+// The most of a variant the amount field allows: its stock, at most BASKET_MAX_AMOUNT (/basket caps it again)
+$variantMax = fn(array $variant): int => max(1, min((int)$variant['inventoryCount'], BASKET_MAX_AMOUNT));
 $variantData = fn(array $variant): string => ' data-price="' . htmlspecialchars(formatPriceShort($variant['varriantPrice'])) . '"'
     . ' data-stock="' . htmlspecialchars(variantStockText((int)$variant['inventoryCount'])) . '"'
     . ' data-in-stock="' . ((int)$variant['inventoryCount'] > 0 ? '1' : '0') . '"'
-    . ' data-shipping="' . htmlspecialchars(variantShippingText($variant['varriantWeight'] === null ? null : (int)$variant['varriantWeight'])) . '"';
+    . ' data-shipping="' . htmlspecialchars(variantShippingText($variant['varriantWeight'] === null ? null : (int)$variant['varriantWeight'])) . '"'
+    . ' data-max="' . $variantMax($variant) . '"'
+    . ' data-name="' . htmlspecialchars($variantLabel($variant)) . '"';
 // The price at the top: the chosen variant's when one is in stock, otherwise the lowest
 $shownPrice = $defaultVariantId !== null || min($prices) === max($prices)
     ? formatPriceShort($shownVariant['varriantPrice'])
@@ -212,7 +220,7 @@ $relatedHeading = count($relatedWhere) > 1 ? 'Mere fra ' . $item['categoryName']
                                     ?>
                                         <label class="chip">
                                             <input type="radio" name="variantId" value="<?= (int)$variant['itemVariantId'] ?>" required<?= $variantInStock ? '' : ' disabled' ?><?= (int)$variant['itemVariantId'] === $defaultVariantId ? ' checked' : '' ?><?= $variantData($variant) ?>>
-                                            <span class="chip__name"><?= htmlspecialchars($types ? implode(' / ', $variant['values']) : $variant['varriantName']) ?></span>
+                                            <span class="chip__name"><?= htmlspecialchars($variantLabel($variant)) ?></span>
                                             <span class="chip__price"><?= $variantInStock ? formatPriceShort($variant['varriantPrice']) : 'Udsolgt' ?></span>
                                         </label>
                                     <?php endforeach; ?>
@@ -223,7 +231,7 @@ $relatedHeading = count($relatedWhere) > 1 ? 'Mere fra ' . $item['categoryName']
                         <?php endif; ?>
                         <div class="field">
                             <label for="amount">Antal</label>
-                            <input type="number" id="amount" name="amount" value="1" min="1" max="<?= BASKET_MAX_AMOUNT ?>" required inputmode="numeric">
+                            <input type="number" id="amount" name="amount" value="1" min="1" max="<?= $variantMax($shownVariant) ?>" required inputmode="numeric">
                         </div>
                         <button type="submit" class="button--large button--block" id="add-button">Læg i kurv</button>
                     </form>
@@ -275,9 +283,9 @@ $relatedHeading = count($relatedWhere) > 1 ? 'Mere fra ' . $item['categoryName']
         <?php endif; ?>
 
         <?php if ($inStock): ?>
-            <?php // Phones: the price and the button stay in reach while the real button is out of sight (assets/js/site.js) ?>
+            <?php // Phones: the name, chosen variant, price and button stay in reach while the real button is out of sight (assets/js/site.js) ?>
             <div class="buy-bar" data-sticky-for="add-button" hidden>
-                <p class="buy-bar__info"><span class="buy-bar__name"><?= htmlspecialchars($item['itemName']) ?></span> <span class="buy-bar__price" data-variant-price><?= htmlspecialchars($shownPrice) ?></span></p>
+                <p class="buy-bar__info"><span class="buy-bar__name"><?= htmlspecialchars($item['itemName']) ?><?php if (count($variants) > 1): ?> · <span data-variant-name><?= htmlspecialchars($variantLabel($shownVariant)) ?></span><?php endif; ?></span> <span class="buy-bar__price" data-variant-price><?= htmlspecialchars($shownPrice) ?></span></p>
                 <button type="submit" form="product-add">Læg i kurv</button>
             </div>
             <?php // Choosing a variant updates the price, stock and shipping here and in the bar (assets/js/site.js) ?>

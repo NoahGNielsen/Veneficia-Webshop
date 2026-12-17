@@ -32,14 +32,20 @@ document.addEventListener('DOMContentLoaded', () => {
             new IntersectionObserver(([entry]) => { bar.hidden = entry.isIntersecting; }).observe(target);
         }
     });
-    // Product page: the chosen variant's price, stock and shipping (the data-* on its radio, from product.php) in the
-    // buy box and the buy bar. Runs at load too, so a variant the browser restored after Back shows its own price.
-    // Without JavaScript the page shows the variant the server picked.
+    // Product page: the chosen variant's price, stock, shipping and name (the data-* on its radio, from product.php) in
+    // the buy box and the buy bar, and its stock as the most the amount field allows. Runs at load too, so a variant
+    // the browser restored after Back shows its own. Without JavaScript the page shows the variant the server picked.
     const productForm = document.getElementById('product-add');
     if (productForm) {
         const showVariant = (input) => {
             if (!input || !input.dataset.price) return;
             document.querySelectorAll('[data-variant-price]').forEach((el) => { el.textContent = input.dataset.price; });
+            document.querySelectorAll('[data-variant-name]').forEach((el) => { el.textContent = input.dataset.name; });
+            const amount = productForm.elements.amount;
+            if (amount && input.dataset.max) {
+                amount.max = input.dataset.max;
+                if (Number(amount.value) > Number(input.dataset.max)) amount.value = input.dataset.max;
+            }
             const stock = document.querySelector('[data-variant-stock]');
             if (stock) {
                 stock.textContent = input.dataset.stock;
