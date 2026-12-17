@@ -280,24 +280,7 @@ $relatedHeading = count($relatedWhere) > 1 ? 'Mere fra ' . $item['categoryName']
                 <p class="buy-bar__info"><span class="buy-bar__name"><?= htmlspecialchars($item['itemName']) ?></span> <span class="buy-bar__price" data-variant-price><?= htmlspecialchars($shownPrice) ?></span></p>
                 <button type="submit" form="product-add">Læg i kurv</button>
             </div>
-            <script>
-                // The chosen variant's price, stock and shipping in the buy box and the bar. Without JavaScript the page
-                // shows the first variant's.
-                (() => {
-                    const form = document.getElementById('product-add');
-                    const show = (input) => {
-                        if (!input || !input.dataset.price) return;
-                        document.querySelectorAll('[data-variant-price]').forEach((el) => { el.textContent = input.dataset.price; });
-                        const stock = document.querySelector('[data-variant-stock]');
-                        stock.textContent = input.dataset.stock;
-                        stock.classList.toggle('stock--in', input.dataset.inStock === '1');
-                        const shipping = document.querySelector('[data-variant-shipping]');
-                        if (shipping) shipping.textContent = input.dataset.shipping;
-                    };
-                    form.addEventListener('change', (event) => { if (event.target.name === 'variantId') show(event.target); });
-                    show(form.querySelector('input[name="variantId"]:checked'));
-                })();
-            </script>
+            <?php // Choosing a variant updates the price, stock and shipping here and in the bar (assets/js/site.js) ?>
         <?php endif; ?>
     </main>
     <?php include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/footer.php'; ?>

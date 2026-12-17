@@ -164,16 +164,7 @@ if ($category !== null && $category['description'] !== '' && $tag === '') {
                         <?php endforeach; ?>
                     </ul>
                 </nav>
-                <script>
-                    // On a phone the chips scroll sideways; bring the current one into view (without moving the page)
-                    (() => {
-                        const list = document.querySelector('#kategorier .chip-set');
-                        const current = list && list.querySelector('[aria-current]');
-                        if (current && list.scrollWidth > list.clientWidth) {
-                            list.scrollLeft += current.getBoundingClientRect().left - list.getBoundingClientRect().left - 16;
-                        }
-                    })();
-                </script>
+                <?php // On a phone the current chip scrolls into view (assets/js/site.js) ?>
             <?php endif; ?>
 
             <?php // Search in this list (on phones, and in a category; the top app bar searches the whole shop) ?>

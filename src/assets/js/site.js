@@ -32,6 +32,34 @@ document.addEventListener('DOMContentLoaded', () => {
             new IntersectionObserver(([entry]) => { bar.hidden = entry.isIntersecting; }).observe(target);
         }
     });
+    // Product page: the chosen variant's price, stock and shipping (the data-* on its radio, from product.php) in the
+    // buy box and the buy bar. Runs at load too, so a variant the browser restored after Back shows its own price.
+    // Without JavaScript the page shows the variant the server picked.
+    const productForm = document.getElementById('product-add');
+    if (productForm) {
+        const showVariant = (input) => {
+            if (!input || !input.dataset.price) return;
+            document.querySelectorAll('[data-variant-price]').forEach((el) => { el.textContent = input.dataset.price; });
+            const stock = document.querySelector('[data-variant-stock]');
+            if (stock) {
+                stock.textContent = input.dataset.stock;
+                stock.classList.toggle('stock--in', input.dataset.inStock === '1');
+            }
+            const shipping = document.querySelector('[data-variant-shipping]');
+            if (shipping) shipping.textContent = input.dataset.shipping;
+        };
+        productForm.addEventListener('change', (event) => {
+            if (event.target.name === 'variantId') showVariant(event.target);
+        });
+        showVariant(productForm.querySelector('input[name="variantId"]:checked'));
+    }
+    // Product list: on a phone the category chips scroll sideways; bring the current one into view (without moving
+    // the page)
+    const chipList = document.querySelector('#kategorier .chip-set');
+    const currentChip = chipList && chipList.querySelector('[aria-current]');
+    if (currentChip && chipList.scrollWidth > chipList.clientWidth) {
+        chipList.scrollLeft += currentChip.getBoundingClientRect().left - chipList.getBoundingClientRect().left - 16;
+    }
     // Every password field gets a "Vis"/"Skjul" button, so a typo can be seen before the form is sent
     document.querySelectorAll('input[type="password"]').forEach((input) => {
         const wrap = document.createElement('span');
