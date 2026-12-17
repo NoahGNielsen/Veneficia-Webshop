@@ -95,8 +95,10 @@ $structuredData = array_filter($structuredData, fn($v) => $v !== null);
 // For the page: the variant chosen from the start (?variant=7 when it's this product's and in stock, as /basket sends
 // back after "Læg i kurv" and a shared link carries; otherwise the first one in stock), whether the basket message is
 // good news, and the category page that the breadcrumb and the sold-out box link to. The canonical URL leaves
-// ?variant out, so search engines see one page per product.
-$requestedVariantId = filter_var($_GET['variant'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+// ?variant out, so search engines see one page per product. .htaccess rewrites to product.php?id=5 and drops the
+// visitor's query string (so a ?id= in it can't replace the product), so ?variant is read from the original URL.
+parse_str((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY), $requestQuery);
+$requestedVariantId = filter_var($requestQuery['variant'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $defaultVariantId = null;
 foreach ($variants as $variant) {
     if ((int)$variant['inventoryCount'] > 0 && ($defaultVariantId === null || (int)$variant['itemVariantId'] === $requestedVariantId)) {
