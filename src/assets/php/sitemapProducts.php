@@ -13,7 +13,7 @@ function writeProductSitemap(PDO $db): ?int
 {
     $stmt = $db->query(
         'SELECT i.itemId, i.itemName, pc.categoryName FROM VeneficiaItems i ' . PRODUCT_CATEGORY_JOIN . '
-         WHERE EXISTS (SELECT 1 FROM VeneficiaItemVariants v WHERE v.itemId = i.itemId)
+         WHERE i.deletedAt IS NULL AND EXISTS (SELECT 1 FROM VeneficiaItemVariants v WHERE v.itemId = i.itemId)
          ORDER BY i.itemId'
     );
     $xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"

@@ -27,11 +27,13 @@ $period = $db->query(
 )->fetch();
 
 // Items, and variants that are sold out (the first five by name, with a link to fix them)
-$itemCount = (int)$db->query('SELECT COUNT(*) FROM VeneficiaItems')->fetchColumn();
-$soldOutCount = (int)$db->query('SELECT COUNT(*) FROM VeneficiaItemVariants WHERE inventoryCount = 0')->fetchColumn();
+$itemCount = (int)$db->query('SELECT COUNT(*) FROM VeneficiaItems WHERE deletedAt IS NULL')->fetchColumn();
+$soldOutCount = (int)$db->query(
+    'SELECT COUNT(*) FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId WHERE v.inventoryCount = 0 AND i.deletedAt IS NULL'
+)->fetchColumn();
 $soldOut = $db->query(
     'SELECT i.itemId, i.itemName, v.varriantName FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId
-     WHERE v.inventoryCount = 0 ORDER BY i.itemName, v.varriantName LIMIT 5'
+     WHERE v.inventoryCount = 0 AND i.deletedAt IS NULL ORDER BY i.itemName, v.varriantName LIMIT 5'
 )->fetchAll();
 
 // Orders per day, today and the 13 days before (days without orders are 0)

@@ -68,7 +68,15 @@ CREATE TABLE IF NOT EXISTS VeneficiaItems (
     itemDescription TEXT NULL,
     itemOptions JSON NULL,
     itemDefaultVariant BIGINT UNSIGNED NULL,
-    PRIMARY KEY (itemId)
+    -- Soft delete (admin/items.php): when an employee deleted the item, and who. NULL while it is live. A deleted item
+    -- is hidden from the shop, basket, checkout and sitemaps, but keeps all its rows, so it can be restored.
+    deletedAt DATETIME NULL,
+    deletedBy BIGINT UNSIGNED NULL,
+    PRIMARY KEY (itemId),
+    KEY ix_VeneficiaItems_deletedAt (deletedAt),
+    CONSTRAINT fk_VeneficiaItems_deletedBy
+        FOREIGN KEY (deletedBy) REFERENCES VeneficiaEmployees (employeeID)
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS VeneficiaItemVariants (

@@ -468,6 +468,64 @@
     color: var(--color-error);
   }
 
+  /* A soft-deleted item: hidden in the shop, calm like Leveret */
+  .status--hidden {
+    border-color: var(--color-outline);
+    background: transparent;
+    color: var(--color-on-surface-variant);
+  }
+
+  /* ---- Items: ticking rows to delete or restore (admin/items.php) ---- */
+  .items-form {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+  }
+
+  .items-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .admin-table .items-select {
+    width: 1%;
+    padding-inline-end: 0;
+  }
+
+  /* Above the row's link (.admin-row), so ticking a row doesn't open the item */
+  .items-select input {
+    position: relative;
+    z-index: 1;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: pointer;
+  }
+
+  .admin-table .items-row-button {
+    min-height: 36px;
+    padding: 6px var(--space-4);
+  }
+
+  .admin-table__action .items-row-button + .items-row-button {
+    margin-inline-start: var(--space-2);
+  }
+
+  .items-purge-note {
+    display: inline-block;
+    margin-inline-start: var(--space-2);
+    font-size: var(--font-size-label-medium);
+  }
+
+  .delete-dialog__list {
+    max-height: 12rem;
+    margin: 0 0 var(--space-4);
+    padding-inline-start: var(--space-5);
+    overflow-y: auto;
+  }
+
   /* ---- The overview ---- */
   .admin-home {
     container: admin-home / inline-size;

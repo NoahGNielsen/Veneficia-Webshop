@@ -513,6 +513,18 @@
     padding-inline: var(--space-3);
   }
 
+  /* Destructive actions: filled in Fejl for the final "Slet" in a dialog, outlined for the button that leads there */
+  .button--danger {
+    --button-bg: var(--color-error);
+    --button-fg: var(--color-on-error);
+  }
+
+  .button--danger-outlined {
+    --button-bg: transparent;
+    --button-fg: var(--color-error);
+    --button-border: var(--color-error);
+  }
+
   .button--large {
     min-height: 48px;
     padding-inline: var(--space-6);
@@ -1538,6 +1550,83 @@
     .footer__contact,
     .footer__copy {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* ---- Dialog (M3): radius 28, elevation 3, scrim. Used by admin/items.php's delete confirmation. ---- */
+  .dialog {
+    width: min(560px, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100dvh - 2 * var(--space-5));
+    padding: var(--space-6);
+    overflow-y: auto;
+    border: 0;
+    border-radius: var(--radius-xl);
+    background: var(--color-surface);
+    color: var(--color-on-surface);
+    box-shadow: var(--elevation-3);
+  }
+
+  .dialog::backdrop {
+    background: var(--scrim);
+  }
+
+  .dialog__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+  }
+
+  /* ---- Toast (M3 snackbar): Nattegrøn, bottom centre, one text action in Lavendel and a close button ---- */
+  .toast {
+    --ctx-text: var(--color-on-secondary);
+    --ctx-link: var(--color-secondary-accent);
+    --ctx-focus: var(--color-secondary-accent);
+    --ctx-state: var(--color-on-secondary);
+    position: fixed;
+    inset-inline: var(--gutter);
+    bottom: var(--space-5);
+    z-index: var(--z-toast);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    width: fit-content;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--color-inverse-surface);
+    color: var(--ctx-text);
+    box-shadow: var(--elevation-3);
+    animation: toast-in var(--duration-medium) var(--ease-decelerate);
+  }
+
+  .toast[hidden] {
+    display: none;
+  }
+
+  .toast__text {
+    flex: 1 1 220px;
+    margin: 0;
+    padding-block: var(--space-2);
+  }
+
+  .toast__form {
+    margin: 0;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--space-4));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast {
+      animation: none;
     }
   }
 

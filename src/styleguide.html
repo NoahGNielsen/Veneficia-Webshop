@@ -135,6 +135,8 @@
             <button type="button" class="button--text">Text</button>
             <a class="button" href="#knapper">Link som knap</a>
             <button type="button" class="button--text"><svg class="icon icon--20" aria-hidden="true" focusable="false"><use href="/assets/icons/icons.svg#delete"></use></svg>Fjern</button>
+            <button type="button" class="button--danger-outlined">Danger outlined</button>
+            <button type="button" class="button--danger">Danger</button>
         </div>
         <h3>Tilstande</h3>
         <div class="sg-row">
@@ -459,6 +461,7 @@
             <span class="status status--shipped">Afsendt</span>
             <span class="status status--delivered">Leveret</span>
             <span class="status status--soldout">Udsolgt</span>
+            <span class="status status--hidden">Skjult</span>
         </div>
         <p>Rabatkoder bruger de samme piller: Aktiv, Kommende og Udløbet.</p>
         <div class="sg-row">
@@ -471,6 +474,30 @@
         <div class="sg-row">
             <table class="admin-table"><tbody><tr><td><span class="status status--paid">Betalt</span></td><td class="admin-table__action"><button type="button" class="advance-button button--tonal">Marker pakket</button></td></tr></tbody></table>
             <button type="button" class="advance-button">Marker afsendt</button>
+        </div>
+        <h3>Slet varer</h3>
+        <p>Varelisten: sæt flueben ved rækkerne, og "Slet varer" (danger outlined) åbner en dialog med antal, navne og Annuller. Over fem varer skal antallet skrives. Sletning er blød: varen skjules i butikken og kan gendannes fra "Slettede varer", og en toast tilbyder "Fortryd" med det samme.</p>
+        <div class="sg-scrim">
+            <dialog class="dialog" open aria-labelledby="sg-delete-title">
+                <h4 id="sg-delete-title" class="type-title-large">Slet 2 varer?</h4>
+                <p>Varerne skjules i butikken og flyttes til Slettede varer, hvor de kan gendannes.</p>
+                <ul class="delete-dialog__list">
+                    <li>Midnight stone – blå guldsten</li>
+                    <li>Ametyst-obelisk</li>
+                </ul>
+                <div class="dialog__actions">
+                    <button type="button" class="button--text">Annuller</button>
+                    <button type="button" class="button--danger">Slet varer</button>
+                </div>
+            </dialog>
+        </div>
+        <h3>Toast</h3>
+        <div class="sg-toast">
+            <div class="toast" role="status">
+                <p class="toast__text">2 varer slettet: Midnight stone – blå guldsten og Ametyst-obelisk.</p>
+                <button type="button" class="button--text">Fortryd</button>
+                <button type="button" class="icon-button" aria-label="Luk beskeden"><svg class="icon icon--20" aria-hidden="true" focusable="false"><use href="/assets/icons/icons.svg#close"></use></svg></button>
+            </div>
         </div>
         <h3>Nøgletal</h3>
         <div class="sg-grid">

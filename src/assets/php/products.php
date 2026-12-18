@@ -96,8 +96,8 @@ function productSearchWhere(string $search, array &$params): array
 }
 
 // Products for the cards (list, homepage, product page, basket): id, name, lowest and highest price, stock, category
-// and the first image ("image", null for none). Only products with variants, since the rest can't be bought.
-// $where and $params are extra conditions on "i" (the item) and "pc" (its URL category); $having filters on the
+// and the first image ("image", null for none). Only products with variants, since the rest can't be bought, and never
+// a deleted one (deletedAt, see admin/items.php). $where and $params are extra conditions on "i" (the item) and "pc" (its URL category); $having filters on the
 // aggregates ("SUM(v.inventoryCount) > 0" for in stock only). Two queries: the products, then their first images.
 function loadProductCards(PDO $db, array $where, array $params, string $orderBy, int $limit, int $offset = 0, string $having = ''): array
 {
@@ -107,7 +107,7 @@ function loadProductCards(PDO $db, array $where, array $params, string $orderBy,
          FROM VeneficiaItems i ' . PRODUCT_CATEGORY_JOIN . '
          JOIN VeneficiaItemVariants v ON v.itemId = i.itemId
          LEFT JOIN (SELECT DISTINCT itemId FROM VeneficiaItemAttachments) img ON img.itemId = i.itemId'
-        . ($where ? ' WHERE ' . implode(' AND ', $where) : '')
+        . ' WHERE ' . implode(' AND ', ['i.deletedAt IS NULL', ...$where])
         . ' GROUP BY i.itemId' . ($having !== '' ? ' HAVING ' . $having : '')
         . ' ORDER BY ' . $orderBy . ' LIMIT ' . (int)$limit . ' OFFSET ' . (int)$offset
     );

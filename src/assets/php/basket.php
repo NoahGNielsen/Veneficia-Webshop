@@ -22,13 +22,19 @@ function basketLines(): array
     return is_array($_SESSION['basket'] ?? null) ? $_SESSION['basket'] : [];
 }
 
-// Total number of things in the basket, for the navbar
+// Total number of things in the basket, for the navbar. A customer's count leaves out soft-deleted items; a guest's is
+// the session as it is (no query on every page), so a deleted item still counts there, though the basket hides it.
 function basketCount(): int
 {
     static $count = null;
     if ($count === null) {
         if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['customerId'])) {
-            $stmt = getDb()->prepare('SELECT COALESCE(SUM(amount), 0) FROM VeneficiaBasketItems WHERE customerId = ?');
+            $stmt = getDb()->prepare(
+                'SELECT COALESCE(SUM(b.amount), 0) FROM VeneficiaBasketItems b
+                 JOIN VeneficiaItemVariants v ON v.itemVariantId = b.itemVariantId
+                 JOIN VeneficiaItems i ON i.itemId = v.itemId
+                 WHERE b.customerId = ? AND i.deletedAt IS NULL'
+            );
             $stmt->execute([$_SESSION['customerId']]);
             $count = (int)$stmt->fetchColumn();
         } else {
@@ -49,14 +55,15 @@ function basketItems(): array
     $stmt = getDb()->prepare(
         "SELECT v.itemVariantId, v.itemId, v.varriantName, v.varriantPrice, v.varriantWeight, v.inventoryCount, i.itemName, pc.categoryName
          FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId " . PRODUCT_CATEGORY_JOIN . "
-         WHERE v.itemVariantId IN ($placeholders)"
+         WHERE v.itemVariantId IN ($placeholders) AND i.deletedAt IS NULL"
     );
     $stmt->execute(array_keys($lines));
     $variants = array_column($stmt->fetchAll(), null, 'itemVariantId');
 
     $items = [];
     foreach ($lines as $variantId => $amount) {
-        // A variant deleted since it was added (the database cascades it away, a guest's session doesn't)
+        // A variant deleted since it was added (the database cascades it away, a guest's session doesn't), or one
+        // whose item is soft-deleted (it stays in the basket table, so a restored item comes back)
         if (!isset($variants[$variantId])) {
             continue;
         }
@@ -69,7 +76,10 @@ function basketItems(): array
 // Returns the amount actually stored, or null if the variant doesn't exist.
 function setBasketAmount(int $variantId, int $amount): ?int
 {
-    $stmt = getDb()->prepare('SELECT inventoryCount FROM VeneficiaItemVariants WHERE itemVariantId = ?');
+    $stmt = getDb()->prepare(
+        'SELECT v.inventoryCount FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId
+         WHERE v.itemVariantId = ? AND i.deletedAt IS NULL'
+    );
     $stmt->execute([$variantId]);
     $stock = $stmt->fetchColumn();
     if ($stock === false) {

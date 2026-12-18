@@ -15,7 +15,7 @@ $item = false;
 if ($itemId) {
     $stmt = $db->prepare(
         'SELECT i.itemName, i.itemDescription, i.itemOptions, i.itemDefaultVariant, pc.categoryName
-         FROM VeneficiaItems i ' . PRODUCT_CATEGORY_JOIN . ' WHERE i.itemId = ?'
+         FROM VeneficiaItems i ' . PRODUCT_CATEGORY_JOIN . ' WHERE i.itemId = ? AND i.deletedAt IS NULL'
     );
     $stmt->execute([$itemId]);
     $item = $stmt->fetch();
@@ -29,7 +29,7 @@ if ($item) {
     $stmt->execute([$itemId, (int)$item['itemDefaultVariant']]);
     $variants = $stmt->fetchAll();
 }
-// Unknown product, or one without variants (it can't be bought, and the shop list hides it too)
+// Unknown or deleted product, or one without variants (it can't be bought, and the shop list hides it too)
 if (!$item || !$variants) {
     include $_SERVER['DOCUMENT_ROOT'] . '/assets/php/statusCodesPages/404.php';
     exit;

@@ -12,7 +12,7 @@ $categories = loadShopCategories($db);
 $hasProducts = [];
 $stmt = $db->query(
     "SELECT i.itemOptions->'$.categories' FROM VeneficiaItems i
-     WHERE EXISTS (SELECT 1 FROM VeneficiaItemVariants v WHERE v.itemId = i.itemId)"
+     WHERE i.deletedAt IS NULL AND EXISTS (SELECT 1 FROM VeneficiaItemVariants v WHERE v.itemId = i.itemId)"
 );
 foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $json) {
     foreach (json_decode((string)$json, true) ?: [] as $id) {

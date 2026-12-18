@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'SELECT i.itemId, i.itemName, pc.categoryName, v.varriantName, v.inventoryCount,
                         (SELECT COUNT(*) FROM VeneficiaItemVariants o WHERE o.itemId = i.itemId) AS variantCount
                  FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId ' . PRODUCT_CATEGORY_JOIN . '
-                 WHERE v.itemVariantId = ?'
+                 WHERE v.itemVariantId = ? AND i.deletedAt IS NULL'
             );
             $stmt->execute([$variantId]);
             $product = $stmt->fetch();

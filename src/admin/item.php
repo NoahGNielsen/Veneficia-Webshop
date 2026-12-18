@@ -46,7 +46,7 @@ $form = [
 
 if (isset($_GET['id'])) {
     $itemId = filter_var($_GET['id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $stmt = $db->prepare('SELECT itemName, itemDescription, itemOptions, itemDefaultVariant FROM VeneficiaItems WHERE itemId = ?');
+    $stmt = $db->prepare('SELECT itemName, itemDescription, itemOptions, itemDefaultVariant, deletedAt FROM VeneficiaItems WHERE itemId = ?');
     $stmt->execute([$itemId ?: 0]);
     $item = $stmt->fetch();
     if (!$item) {
@@ -429,6 +429,9 @@ $heading = $itemId === null ? 'Ny vare' : 'Ret vare';
         <form class="item-form" method="post" action="/admin/item<?= $itemId === null ? '' : '?id=' . $itemId ?>" enctype="multipart/form-data">
             <a href="/admin/items">Alle varer</a>
             <h1><?= $heading ?></h1>
+            <?php if (!empty($item['deletedAt'])): ?>
+                <p class="banner banner--info" role="status">Varen er slettet og vises ikke i butikken. Gendan den under <a href="/admin/items?vis=slettede">Slettede varer</a>.</p>
+            <?php endif; ?>
             <?php if (isset($_GET['saved']) && !$errors): ?>
                 <p class="admin-success" role="status">Ændringerne er gemt.</p>
             <?php endif; ?>

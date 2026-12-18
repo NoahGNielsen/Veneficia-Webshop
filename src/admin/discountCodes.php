@@ -43,7 +43,7 @@ function formatDiscount(array $code): string
 }
 
 $db = getDb();
-$items = $db->query('SELECT itemId, itemName FROM VeneficiaItems ORDER BY itemName')->fetchAll(PDO::FETCH_KEY_PAIR);
+$items = $db->query('SELECT itemId, itemName FROM VeneficiaItems WHERE deletedAt IS NULL ORDER BY itemName')->fetchAll(PDO::FETCH_KEY_PAIR);
 
 $errors = [];
 $message = '';

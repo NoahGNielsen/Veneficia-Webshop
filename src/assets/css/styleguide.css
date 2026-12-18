@@ -1,30 +1,7 @@
 /* Only for /styleguide: the page's own layout and the demo states, plus the upcoming components that need a backend
-   first (search, the free-shipping bar and the upsell dialog). When one of them is built, move its rules into
-   mainStyle.css's components layer and link it from the page that uses it. */
+   first (search and the free-shipping bar). When one of them is built, move its rules into mainStyle.css's
+   components layer and link it from the page that uses it. (The dialog moved there with admin/items.php.) */
 @layer components {
-  /* ---- Dialog (M3): radius 28, elevation 3, scrim ---- */
-  .dialog {
-    width: min(560px, calc(100vw - 2 * var(--gutter)));
-    padding: var(--space-6);
-    border: 0;
-    border-radius: var(--radius-xl);
-    background: var(--color-surface);
-    color: var(--color-on-surface);
-    box-shadow: var(--elevation-3);
-  }
-
-  .dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  .dialog__actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
-    margin-top: var(--space-5);
-  }
-
   /* ---- Search bar (M3) ---- */
   .search-bar {
     display: flex;
@@ -176,6 +153,13 @@
   .sg-scrim .dialog {
     position: static;
     margin: 0;
+  }
+
+  /* The toast in place instead of fixed to the bottom of the window */
+  .sg-toast .toast {
+    position: static;
+    margin: 0;
+    animation: none;
   }
 
   .sg-upsell {

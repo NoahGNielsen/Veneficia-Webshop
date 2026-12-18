@@ -53,7 +53,7 @@ function lockedBasketItems(PDO $db, ?int $customerId): array
              FROM VeneficiaBasketItems b
              JOIN VeneficiaItemVariants v ON v.itemVariantId = b.itemVariantId
              JOIN VeneficiaItems i ON i.itemId = v.itemId
-             WHERE b.customerId = ?
+             WHERE b.customerId = ? AND i.deletedAt IS NULL
              FOR UPDATE'
         );
         $stmt->execute([$customerId]);
@@ -69,7 +69,7 @@ function lockedBasketItems(PDO $db, ?int $customerId): array
     $stmt = $db->prepare(
         'SELECT v.itemVariantId, v.itemId, v.varriantPrice, v.varriantWeight, v.inventoryCount, v.varriantName, i.itemName
          FROM VeneficiaItemVariants v JOIN VeneficiaItems i ON i.itemId = v.itemId
-         WHERE v.itemVariantId IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
+         WHERE v.itemVariantId IN (' . implode(',', array_fill(0, count($ids), '?')) . ') AND i.deletedAt IS NULL
          ORDER BY v.itemVariantId
          FOR UPDATE'
     );
